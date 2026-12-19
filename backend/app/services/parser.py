@@ -266,7 +266,15 @@ LOCAL_LABEL = re.compile(
     r"\blocal[ \t-]+content((?:[ \t]*(?:percentage|percent|declared|declaration|offered|achieved|value|share|"
     r"level|\(?%\)?))*)[ \t]*[:=]\s*([^\n]*)", re.I)
 LOCAL_TEXT = re.compile(rf"\blocal[\s-]+content\b(?:[^%.;]|\.\d)*?(?<![\d.]){PERCENT}|{PERCENT}\s*(?:of\s+)?local[\s-]+content\b", re.I)
-DEMAND = re.compile(r"\b(?:minimum|at\s+least|less\s+than|required|requires|requirement|threshold|tender)\b", re.I)
+DEMAND = re.compile(r"\b(?:minimum|at\s+least|(?:less|more|greater)\s+than|exceed\w*|must|shall|should|"
+                    r"required|requires|requirement|threshold|tender)\b", re.I)
+# "Local content: 50% or more" and "50% minimum" state a threshold, not an achieved figure.
+THRESHOLD_TAIL = re.compile(r"\s*\(?\s*(?:(?:or|and)\s+(?:more|above|higher)|min(?:imum)?\b|(?:is\s+)?required)", re.I)
+# Free text counts only when the bidder is speaking about its own offer.
+DECLARED = re.compile(
+    r"\b(?:we|our|us|undersigned|declare[sd]?|certif(?:y|ies|ied)|"
+    r"(?:goods|items?|products?|equipment|materials?)\s+(?:(?:is|are|being|we)\s+)?(?:offered|supplied|quoted)|"
+    r"offered\s+(?:\w+\s+)?(?:goods|items?|products?|equipment|materials?))\b", re.I)
 
 DATE = (r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}(?:st|nd|rd|th)?[ ]+[A-Za-z]{3,9},?[ ]+\d{4}"
         r"|[A-Za-z]{3,9}[ ]+\d{1,2},?[ ]+\d{4}")
@@ -338,7 +346,7 @@ def _local_content(text, warnings, page):
         if DEMAND.search(line):
             continue
         number = re.match(r"(-?\d+(?:\.\d+)?)\s*(%|per\s?cent\b)?", m.group(2), re.I)
-        if not number:
+        if not number or THRESHOLD_TAIL.match(m.group(2), number.end()):
             continue
         spans.append(m.span())
         is_percent = number.group(2) or re.search(r"%|percent", m.group(1), re.I)
@@ -349,8 +357,10 @@ def _local_content(text, warnings, page):
         if any(m.start() < end and start < m.end() for start, end in spans):
             continue
         context = text[_sentence_start(text, m.start()):m.end()]
-        if DEMAND.search(context):
-            warnings.append(f"Page {page}: local-content percentage reads like a requirement, not a declaration. Please check")
+        if DEMAND.search(context) or THRESHOLD_TAIL.match(text, m.end()) or not DECLARED.search(context):
+            warning = f"Page {page}: local-content percentage is not clearly the bidder's own declaration. Please check"
+            if warning not in warnings:
+                warnings.append(warning)
             continue
         value = _number(m.group(1) or m.group(2))
         yield "LOCAL_CONTENT", value if value <= 100 else "INVALID", UNLABELLED, m.start(), m.end()
