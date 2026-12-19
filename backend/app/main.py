@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy.exc import SQLAlchemyError
 from . import auth, db, schemas
 from .auth import Actor
 from .services import assistant
@@ -88,6 +89,11 @@ def latest(c, subject, action):
 
 @app.get("/api/health")
 def health():
+    try:
+        with app.state.engine.connect() as connection:
+            connection.execute(db.select(1))
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "Database unavailable") from error
     return {"status": "ok"}
 
 

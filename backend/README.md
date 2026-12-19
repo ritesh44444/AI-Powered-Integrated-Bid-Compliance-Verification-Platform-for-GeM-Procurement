@@ -40,6 +40,21 @@ The MVP uses fictional references only. All registry adapters are simulated. Dig
 
 ## Deployment
 
-From the integrated repository root build with `docker build -t bidverify .`. Set a private PostgreSQL `DATABASE_URL` and set `OFFICER_REGISTRATION_CODE` while enrolling officers on the shared site. Remove the code to close registration. The image builds React, installs English Tesseract and serves the UI and FastAPI together. Use render.yaml as a Render Blueprint after merging into the deployment branch. Check /api/health, then repeat uploads, decision, retrieval after restart and audit verification before presenting a public URL. Health checks only establish process availability.
+### Deploy to Render
+
+1. Create or reuse a PostgreSQL database. For Render Postgres, use the same workspace and Singapore region as the web service so you can use its Internal Database URL. A fresh database starts with an empty workspace.
+2. For a new deployment, go to **New → Blueprint**, select the GitHub repository and use `render.yaml` on `main`. If the web service already exists, keep it and select `main` and the root Dockerfile in its settings.
+3. Set the environment variables below. On an existing service, open **Environment** and add new secrets there before choosing **Save and deploy**. Render only prompts for Blueprint secret values during initial setup.
+
+| Render variable | Value |
+|---|---|
+| `DATABASE_URL` | The PostgreSQL connection URL. Use the internal URL for a Render database in the same region and workspace. |
+| `OFFICER_REGISTRATION_CODE` | A private code you choose and share with the officers who need to register. Remove the variable to close registration. Existing accounts keep working. |
+| `GEMINI_API_KEY` | A key from the [Google AI Studio API keys page](https://aistudio.google.com/api-keys). FastAPI uses this key for all signed-in users. |
+| `GEMINI_MODEL` | Optional override for `gemini-helium`. Set it to a Gemini model available to your project. |
+
+Render builds React and FastAPI together from the root Dockerfile with English Tesseract. The Blueprint runs one OCR worker on the free web plan. To build locally with Docker, run `docker build -t bidverify .` from the repository root.
+
+When the service is live, open `/api/health`. It reports whether the web process can connect to PostgreSQL. Then register an account, upload a fictional tender and bid, run verification and open **Ask AI**. Ask why the bidder got its score and check that the answer cites the case. The server sends the needed case data to Gemini, and all chatbot requests use the same Google project's quota.
 
 OpenAI Codex assisted with implementation, tests and documentation. The service uses FastAPI, Pydantic, Uvicorn, SQLAlchemy, psycopg and Python hashlib. Tests use pytest and HTTPX. Parser integration uses PyMuPDF and pytesseract.
