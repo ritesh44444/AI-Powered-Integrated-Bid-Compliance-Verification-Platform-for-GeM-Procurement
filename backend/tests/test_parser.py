@@ -79,10 +79,9 @@ def test_demo_bids(folder, company, expected, problems):
 def test_scanned_sample():
     out = parser.parse_bid((DEMO / "scanned_sample.pdf").read_bytes(), "scan")
     BidUpload.model_validate(out)
-    if values(out, "UNREADABLE"):
-        assert out["warnings"]
-    else:
-        assert values(out, "GSTN") and all(f["extraction_method"] == "ocr" for f in out["facts"])
+    assert values(out, "COMPANY") == ["Alpha Demo Systems Pvt Ltd"]
+    assert values(out, "GSTN") == ["DEMO-GSTN-A001"]
+    assert all(f["extraction_method"] == "ocr" for f in out["facts"])
 
 
 def test_ocr_result_is_marked(monkeypatch):

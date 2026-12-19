@@ -105,7 +105,7 @@ def scanned(source, target):
     """Rasterise one page into an image-only PDF so that it has no text layer."""
     with pymupdf.open(OUT / source) as doc, pymupdf.open() as scan:
         page = doc[0]
-        pix = page.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+        pix = page.get_pixmap(dpi=240, colorspace=pymupdf.csGRAY)
         scan.new_page(width=page.rect.width, height=page.rect.height).insert_image(page.rect, pixmap=pix)
         scan.save(OUT / target, deflate=True, no_new_id=True)
 
