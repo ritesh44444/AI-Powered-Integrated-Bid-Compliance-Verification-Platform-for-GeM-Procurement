@@ -1,6 +1,6 @@
 # BidVerify AI · CH-09
 
-Fictional procurement demo. All government verification is simulated. Decisions belong to officers. See [API contract and ownership](API.md) and [implementation plan](plan.md). The contract describes the target. Currently implemented are API health, a React connection indicator and standalone weighted scoring.
+Fictional procurement demo. All government verification is simulated. Decisions belong to officers. The frontend provides a bid-compliance workspace with sample data and optional backend connectivity. See [API contract and ownership](API.md) and [implementation plan](plan.md). Backend support currently includes API health and standalone weighted scoring; other API routes remain part of the target contract.
 
 ## Local setup
 
