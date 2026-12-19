@@ -1,6 +1,6 @@
-# e-Anupalan • backend handoff
+# e-Anupalan backend and operations
 
-Member 1 owns the API, database, compliance, scoring, sign-off, audit and deployment. See [API.md](../API.md) for payloads and the parser and registry interfaces.
+The backend handles officer accounts, document intake, compliance checks, scoring, decisions, and audit verification. See the [API contract](../API.md) for request payloads and the document and registry interfaces.
 
 ## Local API
 
@@ -20,7 +20,7 @@ Default SQLite data lives in bidverify.db. Set DATABASE_URL to a PostgreSQL 14+ 
 
 ## Integration
 
-The bundled prototype provides parser.py, rules.py and fictional PDF fixtures. Member 2 can replace the modules using the same interfaces. Check that test_integrated.py runs without skipping. To serve the built UI locally, run npm ci and npm run build in frontend/ then set SERVE_UI=1 and restart the API. Otherwise use the Vite proxy.
+The parser and simulated registry adapter run against fictional PDF fixtures in `tests/test_integrated.py`. To serve the built UI locally, run `npm ci` and `npm run build` in `frontend/`, then set `SERVE_UI=1` and restart the API. For frontend development, `npm run dev` uses the Vite proxy.
 
 Use demo/tender.pdf with date 2026-12-19. Confirm the eight rules and create separate bidders for the following fictional cases.
 

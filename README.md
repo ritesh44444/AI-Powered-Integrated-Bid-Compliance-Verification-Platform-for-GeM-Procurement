@@ -1,12 +1,14 @@
-# e-Anupalan (ई-अनुपालन) · CH-09
+# e-Anupalan · ई-अनुपालन
 
-**An AI-assisted bid compliance workspace for India's Government e-Marketplace (GeM) procurement.**
+**Bid compliance review for GeM procurement teams**
 
-e-Anupalan helps procurement officers review technical bids when tender clauses, bidder declarations, and registry results are spread across documents. It extracts the requirements from the tender, checks uploaded bids against the rules the officer confirms, and shows the evidence behind each finding. The officer records the final decision and justification.
+Review technical tenders, verify bidder submissions, and record an auditable decision in one workspace. e-Anupalan extracts requirements from tender PDFs, checks bid evidence against officer-confirmed rules, and shows what contributed to each finding. Officers retain final decision authority.
 
-Built for hackathon challenge **CH-09**. The prototype uses simulated government registries and fictional bidder records.
+[**Open the live workspace**](https://bidverify-ai-6lvs.onrender.com) · [Features](#features) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Run locally](#run-locally) · [Sample walkthrough](#sample-walkthrough) · [Deployment](backend/README.md#deploy-to-render)
 
-[Features](#features) · [Architecture](#architecture) · [Why e-Anupalan](#why-e-anupalan) · [Tech stack](#tech-stack) · [Run locally](#run-locally) · [Demo](#five-minute-demo) · [Deploy](backend/README.md#deploy-to-render)
+Sign in with an officer account to review cases. The hosted workspace uses simulated registries and is intended for fictional bidder records.
+
+![Officer workspace showing three fictional bids, review categories, scores, and open findings](docs/images/workspace.png)
 
 ## Features
 
@@ -44,7 +46,7 @@ The clearest example is **Demo River Office**. Open its local-content finding to
 |---|---|
 | Manual PDF and spreadsheet review | Extracted clauses, weighted results, and officer remarks sit in the same case, so a reviewer can trace a finding back to its source. |
 | Business verification APIs such as [Surepass](https://surepass.io/business-verification/) | Registry responses are one input to tender-specific evaluation, alongside the actual bid PDFs, local content, OEM requirements, and officer judgment. |
-| Enterprise supplier management such as [SAP Ariba](https://help.sap.com/docs/strategic-sourcing/supplier-management-setup-and-administration/what-is-supplier-management-in-sap-ariba-supplier-management-solutions) | The prototype concentrates on evidence review for a single GeM technical bid, including version history and an auditable officer decision. |
+| Enterprise supplier management such as [SAP Ariba](https://help.sap.com/docs/strategic-sourcing/supplier-management-setup-and-administration/what-is-supplier-management-in-sap-ariba-supplier-management-solutions) | The workspace concentrates on evidence review for a single GeM technical bid, including version history and an auditable officer decision. |
 
 These comparisons describe the workflow. Comparative speed and accuracy have yet to be benchmarked.
 
@@ -83,7 +85,7 @@ Each tender has a stable reference such as T-000001. Use **Upload** and select t
 
 The overview groups bids by tender and company name, ignoring case and repeated spaces. A failed check or high or critical risk is **Risky**. Remaining incomplete, provisional or unverified results **Need review**. **Pass** requires all applicable checks to pass. Only an officer can qualify a bidder.
 
-## Five-minute demo
+## Sample walkthrough
 
 1. Choose Upload. Use [tender.pdf](demo/tender.pdf) and evaluation date 2026-12-19. Inspect the extracted rules and confirm the 50% minimum.
 2. Use the company names below to keep revisions grouped consistently. Verification compares registry records with the name extracted from the documents. Extract evidence, run verification and inspect a check. Choose Upload again to add another bidder to the same tender.

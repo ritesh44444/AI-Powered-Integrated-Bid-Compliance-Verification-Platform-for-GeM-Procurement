@@ -1,7 +1,10 @@
 import type {ReactNode} from 'react'
 
-export function Brand(){
-  return <span className="font-serif text-lg font-bold whitespace-nowrap">e-Anupalan <span lang="hi" className="text-sm font-semibold text-muted">ई-अनुपालन</span></span>
+export function Brand({workspace=false}:{workspace?:boolean}){
+  return <span className="inline-flex items-baseline gap-2 whitespace-nowrap font-serif leading-none">
+    <span className={workspace?'text-2xl font-bold sm:text-3xl':'text-lg font-bold'}>e-Anupalan</span>
+    <span lang="hi" className={workspace?'text-base font-semibold text-muted sm:text-lg':'text-sm font-semibold text-muted'}>ई-अनुपालन</span>
+  </span>
 }
 
 /** Bilingual page header used on every screen. */

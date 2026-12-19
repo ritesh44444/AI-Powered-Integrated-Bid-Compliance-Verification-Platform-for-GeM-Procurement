@@ -13,7 +13,9 @@ export function CaseTrail(){
   return <header className="border-b border-rule bg-sheet">
     <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <button onClick={()=>setActiveView('dashboard')}><Brand/></button>
+        <button aria-label="e-Anupalan overview" className="text-left" onClick={()=>setActiveView('dashboard')}>
+          <Brand workspace/>
+        </button>
         <div className="flex items-center gap-4 text-xs">
           <span className="text-muted">Simulated registries</span>
           <span className="font-medium">{username}</span>
