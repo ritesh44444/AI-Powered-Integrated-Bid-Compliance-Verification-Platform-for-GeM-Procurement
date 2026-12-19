@@ -246,6 +246,14 @@ def integrity(actor: Actor):
         return db.verify(c)
 
 
+@app.get("/api/workspace")
+def workspace(actor: Actor):
+    """Complete ordered journal for the small, single-officer demo workspace."""
+    with app.state.engine.connect() as c:
+        rows = c.execute(db.select(db.events).order_by(db.events.c.sequence))
+        return {"events": [dict(row) for row in rows.mappings()]}
+
+
 dist = Path(__file__).resolve().parents[2] / "frontend/dist"
 if os.getenv("SERVE_UI") == "1" and dist.is_dir():
     app.mount("/", StaticFiles(directory=dist, html=True))
