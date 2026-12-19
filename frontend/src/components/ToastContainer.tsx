@@ -13,22 +13,22 @@ export const ToastContainer: React.FC = () => {
     >
       {toasts.map((toast) => {
         const iconMap = {
-          success: <Check className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />,
-          warning: <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />,
-          error: <X className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" />,
-          info: <Info className="w-4 h-4 text-[#1E3A8A] shrink-0 mt-0.5" />,
+          success: <Check className="w-4 h-4 text-seal shrink-0 mt-0.5" />,
+          warning: <AlertTriangle className="w-4 h-4 text-ochre-ink shrink-0 mt-0.5" />,
+          error: <X className="w-4 h-4 text-stamp shrink-0 mt-0.5" />,
+          info: <Info className="w-4 h-4 text-ink shrink-0 mt-0.5" />,
         };
         return (
           <div
             key={toast.id}
             role="status"
-            className="flex items-start gap-3 bg-white border border-[#CBD5E1] rounded-md px-4 py-3 text-sm text-[#0F172A] shadow-sm"
+            className="flex items-start gap-3 bg-sheet border border-rule rounded-md px-4 py-3 text-sm text-ink"
           >
             {iconMap[toast.kind]}
             <div className="flex-1 min-w-0">
               <p className="font-medium text-[13px] leading-snug">{toast.title}</p>
               {toast.detail && (
-                <p className="text-xs text-[#64748B] mt-0.5 leading-snug">
+                <p className="text-xs text-muted mt-0.5 leading-snug">
                   {toast.detail}
                 </p>
               )}
@@ -37,7 +37,7 @@ export const ToastContainer: React.FC = () => {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
-              className="text-[#64748B] hover:text-[#0F172A] p-0.5 shrink-0 cursor-pointer"
+              className="text-muted hover:text-ink p-0.5 shrink-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
