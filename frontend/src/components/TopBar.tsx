@@ -30,7 +30,7 @@ export const TopBar: React.FC<{ onOpenMobile: () => void }> = ({ onOpenMobile })
 
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0">
           <span className="hidden sm:inline text-[#64748B] whitespace-nowrap shrink-0">
-            GeM Compliance
+            BidVerify AI
           </span>
           <span className="hidden sm:inline text-[#CBD5E1]" aria-hidden="true">
             /

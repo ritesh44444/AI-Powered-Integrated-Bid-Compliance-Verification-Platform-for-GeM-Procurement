@@ -17,14 +17,15 @@ export const CheckStatusText: React.FC<{
       label: 'Fail',
       icon: <X className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />,
     },
-    WARN: {
+    NOT_APPLICABLE:{color:'text-slate-500',label:'N/A',icon:<Minus size={14}/>},
+    MISSING: {
       color: 'text-[#B45309]',
-      label: 'Warn',
+      label: 'Missing',
       icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />,
     },
-    PENDING: {
+    UNKNOWN: {
       color: 'text-[#475569]',
-      label: 'Pending',
+      label: 'Unknown',
       icon: <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} />,
     },
   };
@@ -43,6 +44,7 @@ export const CheckStatusText: React.FC<{
 
 export const RiskText: React.FC<{ level: RiskLevel }> = ({ level }) => {
   const cfg: Record<RiskLevel, { color: string; label: string }> = {
+    'N/A': {color:'text-slate-500',label:'No applicable checks'},
     LOW: { color: 'text-[#15803D]', label: 'Low risk' },
     MEDIUM: { color: 'text-[#B45309]', label: 'Medium risk' },
     HIGH: { color: 'text-[#B91C1C]', label: 'High risk' },

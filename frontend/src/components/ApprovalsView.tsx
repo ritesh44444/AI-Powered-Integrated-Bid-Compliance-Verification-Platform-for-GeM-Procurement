@@ -12,7 +12,7 @@ export const ApprovalsView: React.FC = () => {
   const filteredBidders = useMemo(() => {
     const list = bidders.filter((b) => {
       if (filter === 'QUEUE') {
-        return b.decision_status === 'PENDING' || b.decision_status === 'CLARIFICATION';
+        return b.decision_status === 'PENDING';
       }
       if (filter === 'ALL') return true;
       return b.decision_status === filter;
@@ -23,7 +23,7 @@ export const ApprovalsView: React.FC = () => {
   const counts = useMemo(
     () => ({
       queue: bidders.filter(
-        (b) => b.decision_status === 'PENDING' || b.decision_status === 'CLARIFICATION'
+        (b) => b.decision_status === 'PENDING'
       ).length,
       approved: bidders.filter((b) => b.decision_status === 'APPROVED').length,
       rejected: bidders.filter((b) => b.decision_status === 'REJECTED').length,
@@ -64,7 +64,7 @@ export const ApprovalsView: React.FC = () => {
             { id: 'ALL', label: `All (${counts.total})` },
             { id: 'APPROVED', label: 'Approved' },
             { id: 'CLARIFICATION', label: 'Clarification' },
-            { id: 'CONDITIONAL', label: 'Conditional' },
+            { id: 'CLARIFICATION', label: 'Clarification' },
             { id: 'REJECTED', label: 'Rejected' },
           ] as const
         ).map((tab) => {
@@ -101,7 +101,7 @@ export const ApprovalsView: React.FC = () => {
             const tender = tenders.find((t) => t.id === bidder.tender_id);
             const summary = summarizeChecks(bidder.checks);
             const flagged = bidder.checks.filter(
-              (c) => c.status === 'FAIL' || c.status === 'WARN'
+              (c) => c.status === 'FAIL' || c.status === 'UNKNOWN' || c.status === 'MISSING'
             );
 
             return (
@@ -125,10 +125,10 @@ export const ApprovalsView: React.FC = () => {
                     <span aria-hidden="true">·</span>
                     <span>Score {bidder.compliance_score}/100</span>
                     <span aria-hidden="true">·</span>
-                    <span>Quote {formatINRCompact(bidder.bid_value_inr)}</span>
+                    <span>Coverage {bidder.coverage}%</span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      {summary.pass}P / {summary.warn}W / {summary.fail}F
+                      {summary.pass}P / {summary.missing} missing · {summary.unknown} unknown / {summary.fail}F
                     </span>
                   </div>
 
@@ -180,10 +180,10 @@ export const ApprovalsView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => openDecisionModal(bidder.id)}
+                    disabled={bidder.decision_status!=='PENDING'} onClick={() => openDecisionModal(bidder.id)}
                     className="px-4 py-2 text-xs font-medium bg-[#1E3A8A] hover:bg-[#1E40AF] text-white rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {bidder.decision_status === 'PENDING' ? 'Make Decision' : 'Update Decision'}
+                    {bidder.decision_status === 'PENDING' ? 'Make Decision' : 'Signed'}
                   </button>
                 </div>
               </article>

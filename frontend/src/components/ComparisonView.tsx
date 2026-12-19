@@ -14,8 +14,8 @@ const CHECK_COLUMNS = [
   'EPFO',
   'ESIC',
   'DIGILOCKER',
-  'MII_CONTENT',
-  'EMD',
+  'LOCAL_CONTENT',
+  'OEM',
 ];
 
 const SHORT_HEADERS: Record<string, string> = {
@@ -25,8 +25,8 @@ const SHORT_HEADERS: Record<string, string> = {
   EPFO: 'EPFO',
   ESIC: 'ESIC',
   DIGILOCKER: 'DigiLkr',
-  MII_CONTENT: 'MII',
-  EMD: 'EMD',
+  LOCAL_CONTENT: 'Local %',
+  OEM: 'OEM',
 };
 
 export const ComparisonView: React.FC = () => {
@@ -69,7 +69,7 @@ export const ComparisonView: React.FC = () => {
     return [...filtered].sort((a, b) => {
       let diff = 0;
       if (sortBy === 'score') diff = a.compliance_score - b.compliance_score;
-      else if (sortBy === 'bid_value') diff = a.bid_value_inr - b.bid_value_inr;
+      else if (sortBy === 'bid_value') diff = a.coverage - b.coverage;
       else if (sortBy === 'fails') {
         const aFails = a.checks.filter((c) => c.status === 'FAIL').length;
         const bFails = b.checks.filter((c) => c.status === 'FAIL').length;
@@ -116,10 +116,10 @@ export const ComparisonView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] border-b border-[#E2E8F0] pb-4">
           <span className="font-medium text-[#0F172A]">{activeTender.title}</span>
           <span aria-hidden="true">·</span>
-          <span>{activeTender.ministry}</span>
+          <span>{activeTender.closing_date}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
-            Est. {formatINRCompact(activeTender.estimated_value_inr)}
+            {activeTender.rules.length} requirements
           </span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
@@ -229,7 +229,7 @@ export const ComparisonView: React.FC = () => {
                       onClick={() => toggleSort('bid_value')}
                       className="inline-flex items-center gap-1 hover:text-[#0F172A] cursor-pointer whitespace-nowrap"
                     >
-                      <span>Bid Quote</span>
+                      <span>Coverage</span>
                       <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
@@ -255,7 +255,7 @@ export const ComparisonView: React.FC = () => {
                           {bidder.company_name}
                         </div>
                         <div className="font-mono text-[11px] text-[#64748B] mt-0.5 tabular-nums">
-                          {bidder.gstin} · {bidder.mii_class} ({bidder.mii_percent}%)
+                          {bidder.gstin} · v{bidder.rules_version} · {bidder.id.slice(0,6)}
                         </div>
                       </button>
                     </td>
@@ -266,7 +266,7 @@ export const ComparisonView: React.FC = () => {
                       <RiskText level={bidder.risk_level} />
                     </td>
                     <td className="py-3.5 px-3 text-right font-mono text-[13px] text-[#334155] tabular-nums whitespace-nowrap">
-                      {formatINRCompact(bidder.bid_value_inr)}
+                      {bidder.coverage}%
                     </td>
                     {CHECK_COLUMNS.map((col) => {
                       const check = bidder.checks.find((c) => c.check === col);
@@ -293,7 +293,7 @@ export const ComparisonView: React.FC = () => {
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => openDecisionModal(bidder.id)}
+                        onClick={() => bidder.decision_status==='PENDING'?openDecisionModal(bidder.id):openEvidence(bidder.id)}
                         className="text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer"
                       >
                         Review
@@ -308,7 +308,7 @@ export const ComparisonView: React.FC = () => {
       </section>
 
       <p className="text-xs text-[#64748B]">
-        Statutory verification cells reflect simulated government connectors (GSTN, Udyam, PAN/MCA21, EPFO, ESIC, DigiLocker) formatted using the agreed team verification schema.
+        Tender checks reflect simulated government connectors (GSTN, Udyam, PAN/MCA21, EPFO, ESIC, DigiLocker) formatted using the agreed team verification schema.
       </p>
     </div>
   );

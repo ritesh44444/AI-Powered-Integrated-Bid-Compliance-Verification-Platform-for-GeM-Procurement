@@ -29,7 +29,7 @@ export const DemoDeckView: React.FC = () => {
     const flagged = bidders.filter(
       (b) => b.risk_level === 'HIGH' || b.risk_level === 'CRITICAL'
     ).length;
-    const totalValue = tenders.reduce((s, t) => s + t.estimated_value_inr, 0);
+    const totalValue = tenders.reduce((s, t) => s + t.rules.length, 0);
     return { totalBidders, avgScore, flagged, totalValue };
   }, [bidders, tenders]);
 
@@ -40,7 +40,7 @@ export const DemoDeckView: React.FC = () => {
         kicker: 'Slide 01 · Problem Statement',
         title: 'AI-Powered Integrated Bid Compliance Verification for GeM Procurement',
         notes:
-          'Open by explaining how GeM procurement officers manually inspect dozens of PDFs per bidder (GSTN, Udyam, PAN, EPFO, ESIC, MII, EMD) under strict evaluation deadlines—prone to missed name mismatches and expired challans.',
+          'Open by explaining how GeM procurement officers manually inspect dozens of PDFs per bidder (GSTN, Udyam, PAN, EPFO, ESIC, MII, local content) under strict evaluation deadlines—prone to missed name mismatches and expired challans.',
         content: (
           <div className="space-y-6">
             <p className="text-base text-[#334155] max-w-2xl leading-relaxed">
@@ -113,29 +113,22 @@ export const DemoDeckView: React.FC = () => {
       {
         id: 'slide-3',
         kicker: 'Slide 03 · Shared Data Contract',
-        title: 'Zero-Rewrite Integration via Agreed JSON Format',
+        title: 'Evaluation evidence from FastAPI',
         notes:
           'Show evaluators that all three modules consume the exact same check object, with simulated provenance explicitly surfaced in the UI.',
         content: (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
             <pre className="font-mono text-[13px] bg-[#0F172A] text-[#F8FAFC] rounded-md p-5 overflow-x-auto leading-relaxed">
-{`{
-  "check": "GSTN",
-  "status": "FAIL",
-  "reason": "Company name mismatch",
-  "extracted_value": "Demo Technologies",
-  "verified_value": "Demo Industries",
-  "simulated": true
-}`}
+{JSON.stringify(bidders[0]?.checks[0]?.raw??'Upload a bidder to view evidence',null,2)}
             </pre>
             <div className="space-y-3 text-[13px] text-[#334155]">
               <p className="leading-relaxed">
                 Member 2 returns normalized check payloads. Member 1 calculates weighted compliance scores and risk tiers. Member 3 renders token-level diffs and flags simulated connectors transparently.
               </p>
               <ul className="space-y-1.5 text-xs text-[#475569] border-t border-[#E2E8F0] pt-3">
-                <li>· Dual-mode API adapter points to <span className="font-mono">VITE_API_BASE_URL</span></li>
-                <li>· Seamless fallback fixtures keep demos working offline</li>
-                <li>· Switch live inside the app via Backend API Adapter</li>
+                <li>· Officer authentication required</li>
+                <li>· Missing and unavailable evidence shown separately</li>
+                <li>· Scoring and audit verification run on the server</li>
               </ul>
             </div>
           </div>
@@ -156,7 +149,7 @@ export const DemoDeckView: React.FC = () => {
                   {tenders.length}
                 </p>
                 <p className="text-xs text-[#64748B] font-mono tabular-nums mt-1">
-                  {formatINRCompact(stats.totalValue)}
+                  {stats.totalValue} requirements
                 </p>
               </div>
               <div className="p-5">
@@ -196,7 +189,7 @@ export const DemoDeckView: React.FC = () => {
                 onClick={() => setActiveView('evidence')}
                 className="px-4 py-2 text-xs font-medium border border-[#CBD5E1] text-[#0F172A] rounded-md hover:bg-[#F8FAFC] cursor-pointer"
               >
-                Inspect Demo Technologies Mismatch
+                Inspect Demo River Office Mismatch
               </button>
             </div>
           </div>
@@ -207,25 +200,25 @@ export const DemoDeckView: React.FC = () => {
         kicker: 'Slide 05 · Evidence & Diff Walkthrough',
         title: 'Side-by-Side Document Verification',
         notes:
-          'Demonstrate how clicking GSTN FAIL on Demo Technologies immediately highlights "Technologies" vs "Industries" alongside the extracted PDF excerpt.',
+          'Demonstrate how clicking GSTN FAIL on Demo River Office immediately highlights "River Office" vs "Delta Supply" alongside the extracted PDF excerpt.',
         content: (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="border border-[#E2E8F0] rounded-md p-4 bg-[#F8FAFC] space-y-2">
               <p className="text-xs font-medium text-[#64748B]">Extracted Value (Uploaded PDF)</p>
               <p className="font-mono text-sm bg-white border border-[#E2E8F0] rounded px-3 py-2.5">
-                Demo <span className="bg-[#FEE2E2] text-[#991B1B] px-1 rounded-xs font-semibold">Technologies</span>
+                Demo <span className="bg-[#FEE2E2] text-[#991B1B] px-1 rounded-xs font-semibold">River Office</span>
               </p>
-              <p className="text-xs text-[#64748B]">OCR source excerpt with document filename & page reference.</p>
+              <p className="text-xs text-[#64748B]">OCR source excerpt with document ID & page reference.</p>
             </div>
             <div className="border border-[#E2E8F0] rounded-md p-4 bg-[#F8FAFC] space-y-2">
               <p className="text-xs font-medium text-[#64748B]">Verified Value (GSTN Connector)</p>
               <p className="font-mono text-sm bg-white border border-[#E2E8F0] rounded px-3 py-2.5">
-                Demo <span className="bg-[#DCFCE7] text-[#166534] px-1 rounded-xs font-semibold">Industries</span>
+                Demo <span className="bg-[#DCFCE7] text-[#166534] px-1 rounded-xs font-semibold">Delta Supply</span>
               </p>
               <p className="text-xs text-[#64748B]">Explicitly tagged as simulated mock connector output during prototype phase.</p>
             </div>
             <div className="md:col-span-2 text-[13px] text-[#334155] border-t border-[#E2E8F0] pt-4 leading-relaxed">
-              Risk tiers escalate automatically when mandatory checks (GSTN, PAN/MCA21, EMD) fail. Officers retain full judgment with mandatory remarks and risk-override acknowledgments.
+              Risk tiers escalate automatically when mandatory checks (GSTN, PAN/MCA21, local content) fail. Officers retain full judgment with mandatory remarks and risk-override acknowledgments.
             </div>
           </div>
         ),
@@ -239,7 +232,7 @@ export const DemoDeckView: React.FC = () => {
         content: (
           <div className="space-y-4">
             <p className="text-sm text-[#334155] leading-relaxed max-w-2xl">
-              Every tender upload, automated verification run, flagged discrepancy, and officer decision appends an immutable record chained to its predecessor’s SHA-256 digest.
+              Every tender upload, automated verification run, flagged discrepancy, and officer decision appends a hash-linked record chained to its predecessor’s SHA-256 digest.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="border border-[#E2E8F0] rounded-md p-4 bg-white">
@@ -266,7 +259,7 @@ export const DemoDeckView: React.FC = () => {
         kicker: 'Slide 07 · Delivery & Integration Roadmap',
         title: 'Evaluation Readiness & Next Steps',
         notes:
-          'Close with the 10:30 / 10:45 / 11:00 integration schedule and explain how swapping VITE_API_BASE_URL connects the live FastAPI backend immediately.',
+          'Close with the 10:30 / 10:45 / 11:00 integration schedule and explain how the browser calls FastAPI.',
         content: (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -281,7 +274,7 @@ export const DemoDeckView: React.FC = () => {
                 <p className="font-mono text-xs font-semibold text-[#1E3A8A]">10:45 AM</p>
                 <p className="font-display font-semibold text-sm text-[#0F172A] mt-1">Branch Integration</p>
                 <p className="text-xs text-[#475569] mt-1.5 leading-relaxed">
-                  Merge feature/frontend, feature/backend, and feature/document-intelligence; point VITE_API_BASE_URL to live API.
+                  Merge feature/frontend, feature/backend, and feature/document-intelligence; verify the integrated API.
                 </p>
               </div>
               <div className="border border-[#E2E8F0] rounded-md p-4 bg-[#F8FAFC]">
@@ -299,7 +292,7 @@ export const DemoDeckView: React.FC = () => {
         ),
       },
     ],
-    [audit.length, setActiveView, stats, tenders.length]
+    [audit.length, setActiveView, stats, tenders.length, bidders]
   );
 
   useEffect(() => {
@@ -361,7 +354,7 @@ export const DemoDeckView: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between pt-6 border-t border-[#E2E8F0] text-xs text-[#64748B]">
-          <span className="font-display font-semibold text-[#0F172A]">GeM Comply</span>
+          <span className="font-display font-semibold text-[#0F172A]">BidVerify AI</span>
           <span className="font-mono tabular-nums">
             {String(slideIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
           </span>
