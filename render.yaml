@@ -1,8 +1,3 @@
-databases:
-  - name: bidverify-db
-    plan: free
-    region: singapore
-    ipAllowList: []
 services:
   - type: web
     name: bidverify-ai
@@ -12,8 +7,6 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: bidverify-db
-          property: connectionString
+        sync: false
       - key: OFFICER_PASSWORD
         sync: false
