@@ -32,6 +32,11 @@ def test_not_verified(key, ref, status):
     assert (out["source"], out["simulated"], out["status"], out["verified_fields"]) == (key, True, status, {})
 
 
+@pytest.mark.parametrize("ref", ["DEMO-GSTN-B", "DEMO-GSTN-B100"])
+def test_mismatch_company_matches_demo_deck(ref):
+    assert rules.lookup("GSTN", ref)["verified_fields"]["company"] == "Demo Delta Supply"
+
+
 def test_retries_and_delay(monkeypatch):
     waits = []
     monkeypatch.delenv("DI_MOCK_DELAY")
