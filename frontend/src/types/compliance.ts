@@ -23,6 +23,7 @@ export type DataSourceMode = 'api' | 'fallback';
 export type NavView =
   | 'dashboard'
   | 'upload'
+  | 'newTender'
   | 'comparison'
   | 'evidence'
   | 'approvals'

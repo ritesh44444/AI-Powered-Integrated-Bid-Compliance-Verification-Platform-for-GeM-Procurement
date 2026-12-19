@@ -23,9 +23,9 @@ function DocumentPicker({multiple=false}:{multiple?:boolean}){
   </label>
 }
 
-export function UploadView(){
+export function UploadView({startNewTender=false}:{startNewTender?:boolean}){
   const {activeTender,tenders,setActiveTenderId,refreshWorkspace,openEvidence,activeTenderBidders}=useWorkspace()
-  const [creating,create]=useState(!activeTender)
+  const [creating,create]=useState(startNewTender||!activeTender)
   const [rules,edit]=useState<Rule[]>(activeTender?.rules??[])
   const [review,setReview]=useState(!activeTender?.confirmed)
   const [company,setCompany]=useState('')

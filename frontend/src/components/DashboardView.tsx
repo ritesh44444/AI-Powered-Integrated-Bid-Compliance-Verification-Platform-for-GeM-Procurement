@@ -12,7 +12,7 @@ export function DashboardView(){
     .sort((a,b)=>Number(b.decision_status==='PENDING')-Number(a.decision_status==='PENDING'))
   return <div className="space-y-5">
     <PageHeader hi="कार्य पंजी" en="Overview">
-      <button className="action" onClick={()=>setActiveView('upload')}>{tenders.length?'Add documents':'Open first tender'}</button>
+      <button className="action" onClick={()=>setActiveView('newTender')}>Add tender</button>
     </PageHeader>
     {!tenders.length?<section className="sheet p-5">
       <h2 className="text-base">No tenders on file</h2>

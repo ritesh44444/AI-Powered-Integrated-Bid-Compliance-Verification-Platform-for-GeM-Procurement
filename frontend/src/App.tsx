@@ -16,7 +16,7 @@ import {ToastContainer} from './components/ToastContainer'
 import {UploadView} from './components/UploadView'
 import {WorkspaceProvider,useWorkspace} from './context/WorkspaceContext'
 
-const VIEWS={dashboard:DashboardView,upload:UploadView,comparison:ComparisonView,evidence:EvidenceViewer,
+const VIEWS={dashboard:DashboardView,upload:UploadView,newTender:()=> <UploadView startNewTender/>,comparison:ComparisonView,evidence:EvidenceViewer,
   approvals:ApprovalsView,audit:AuditTimelineView}
 
 function WorkspaceShell(){

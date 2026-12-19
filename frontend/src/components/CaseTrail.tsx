@@ -9,6 +9,7 @@ const pages=[
 
 export function CaseTrail(){
   const {activeView,setActiveView,username}=useWorkspace()
+  const activeTab=activeView==='evidence'?'comparison':activeView==='newTender'?'upload':activeView
   return <header className="border-b border-rule bg-sheet">
     <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -24,7 +25,7 @@ export function CaseTrail(){
       <nav aria-label="Workspace" className="flex flex-wrap gap-x-4 sm:gap-x-8 text-[13px]">
         {pages.map(([id,label])=><button key={id} onClick={()=>setActiveView(id)}
           className="border-b-2 border-transparent py-3 text-muted aria-[current=page]:border-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-          aria-current={(activeView==='evidence'?'comparison':activeView)===id?'page':undefined}>{label}</button>)}
+          aria-current={activeTab===id?'page':undefined}>{label}</button>)}
       </nav>
     </div>
   </header>
