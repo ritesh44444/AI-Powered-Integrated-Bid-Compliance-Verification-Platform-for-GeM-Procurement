@@ -1,0 +1,172 @@
+{
+  "GSTN": {
+    "records": {
+      "DEMO-GSTN-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-GSTN-B001": {
+        "company": "Demo Industries Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-GSTN-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-GSTN-B100": {
+        "company": "Demo Mountain Traders",
+        "status": "active"
+      },
+      "DEMO-GSTN-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      }
+    },
+    "unavailable": [
+      "DEMO-GSTN-C001"
+    ]
+  },
+  "PAN_MCA21": {
+    "records": {
+      "DEMO-PAN-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-PAN-B001": {
+        "company": "Demo Technologies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-PAN-C001": {
+        "company": "Gamma Demo Supplies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-PAN-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-PAN-B100": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-PAN-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      }
+    },
+    "unavailable": []
+  },
+  "UDYAM": {
+    "records": {
+      "DEMO-UDYAM-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-UDYAM-B001": {
+        "company": "Demo Technologies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-UDYAM-C001": {
+        "company": "Gamma Demo Supplies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-UDYAM-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-UDYAM-B100": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-UDYAM-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      }
+    },
+    "unavailable": []
+  },
+  "EPFO": {
+    "records": {
+      "DEMO-EPFO-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-EPFO-B001": {
+        "company": "Demo Technologies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-EPFO-C001": {
+        "company": "Gamma Demo Supplies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-EPFO-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-EPFO-B100": {
+        "company": "Demo River Office",
+        "status": "active"
+      }
+    },
+    "unavailable": [
+      "DEMO-EPFO-C100"
+    ]
+  },
+  "ESIC": {
+    "records": {
+      "DEMO-ESIC-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-ESIC-B001": {
+        "company": "Demo Technologies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-ESIC-C001": {
+        "company": "Gamma Demo Supplies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-ESIC-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-ESIC-B100": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-ESIC-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      }
+    },
+    "unavailable": []
+  },
+  "DIGILOCKER": {
+    "records": {
+      "DEMO-DL-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-DL-B001": {
+        "company": "Demo Technologies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-DL-C001": {
+        "company": "Gamma Demo Supplies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-DL-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-DL-B100": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-DL-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      }
+    },
+    "unavailable": []
+  }
+}
