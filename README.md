@@ -20,13 +20,19 @@ printenv OFFICER_PASSWORD
 SERVE_UI=1 python -m uvicorn app.main:app --port 8000
 ~~~
 
-Open http://127.0.0.1:8000 and enter the generated password privately. The UI uses the demo officer account. For frontend hot reloading run npm run dev in frontend/ in another terminal. Vite proxies /api to port 8000. SQLite is the local default. Set DATABASE_URL for PostgreSQL. See [backend setup and deployment](backend/README.md) and [API contract](API.md).
+Open http://127.0.0.1:8000 and sign in as `officer` with the generated password. Set `OFFICER_USERNAME` to change this single account before starting the server. For frontend hot reloading run npm run dev in frontend/ in another terminal. Vite proxies /api to port 8000. SQLite is the local default. Set DATABASE_URL for PostgreSQL. See [backend setup and deployment](backend/README.md) and [API contract](API.md).
+
+## Reviewing submissions
+
+Each tender has a stable reference such as T-000001. Use **Upload** and select the existing tender for further bids. Identical tender PDFs are blocked even if renamed. For a correction, select **Revised bid** and the company, then upload the full replacement set. The old version stays current until verification succeeds. Open the bidder file to inspect earlier checks and decisions.
+
+The overview groups bids by tender and company name, ignoring case and repeated spaces. A failed check or high or critical risk is **Risky**. Remaining incomplete, provisional or unverified results **Need review**. **Pass** requires all applicable checks to pass. Only an officer can qualify a bidder.
 
 ## Five-minute demo
 
 1. Choose Upload. Use [tender.pdf](demo/tender.pdf) and evaluation date 2026-12-19. Inspect the extracted rules and confirm the 50% minimum.
 2. Use the exact company names below. Extract evidence, run verification and inspect a check. Choose Upload again to add another bidder to the same tender.
-3. Open Bidder Comparison. Inspect the GSTN mismatch, 35% declaration and missing OEM authorization for Demo River Office. The unavailable EPFO response for Demo Sun Systems is unknown.
+3. Open Bids. Inspect the GSTN mismatch, 35% declaration and missing OEM authorization for Demo River Office. The unavailable EPFO response for Demo Sun Systems is unknown.
 4. Record a decision with a reason. In Audit Trail verify the chain. Reload and sign back in to check persistence. Rerunning preserves the old evaluation and decision.
 
 | PDF | Fictional company | Expected score | Coverage | Risk |

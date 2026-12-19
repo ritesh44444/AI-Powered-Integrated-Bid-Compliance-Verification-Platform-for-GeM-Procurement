@@ -26,8 +26,7 @@ export type NavView =
   | 'comparison'
   | 'evidence'
   | 'approvals'
-  | 'audit'
-  | 'deck';
+  | 'audit';
 
 export interface VerificationCheck {
   raw: Check
@@ -66,6 +65,8 @@ export interface BidderSubmission {
   gstin: string;
   pan: string;
   bidder_id:string
+  group:string
+  revision:number
   coverage:number
   provisional:boolean
   rules_version:number

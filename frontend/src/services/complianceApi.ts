@@ -20,8 +20,8 @@ export async function request<T>(path: string, body?: unknown, method=body===und
   return data
 }
 
-export async function login(password:string){
-  token=(await request<{access_token:string}>('/auth/login',{username:'officer',password})).access_token
+export async function login(username:string,password:string){
+  token=(await request<{access_token:string}>('/auth/login',{username,password})).access_token
 }
 
 /** Re-reads the existing workspace route as text so number formatting survives hashing. */
@@ -65,13 +65,16 @@ export async function loadWorkspace(){
   const companies=new Map<string,{company_name:string,tender_id:string}>()
   const attempts=new Map<string,string>()
   const evaluations=new Map<string,BidderSubmission>()
+  const uploaded=new Set<string>()
+  const revisions=new Map<string,Set<string>>()
   const audit:AuditRecord[]=[]
   for(const row of events){
     const {action,subject:id,payload:p,timestamp_utc:time}=row
-    if(action==='tender') tenders.set(id,{id,title:String(p.title),gem_bid_id:'DEMO-'+id.slice(0,8),
+    if(action==='tender') tenders.set(id,{id,title:String(p.title),gem_bid_id:'T-'+String(row.sequence).padStart(6,'0'),
       closing_date:String(p.evaluation_date),rules:[],confirmed:false,warnings:[]})
     const tender=tenders.get(id)
     if(tender && (action==='confirmed'||action==='upload')){
+      uploaded.add(id)
       tender.rules=p.rules as Rule[]
       tender.confirmed=action==='confirmed'
       if(action==='upload') tender.warnings=p.warnings as string[]
@@ -85,7 +88,10 @@ export async function loadWorkspace(){
       const e=p as unknown as Evaluation
       const checks=e.checks.map(c=>checkView(c,time))
       const field=(key:string)=>checks.find(c=>c.check===key)?.extracted_value??'—'
-      evaluations.set(id,{id,...company,bidder_id:bid,checks,coverage:e.coverage,provisional:e.provisional,
+      const group=tid+'|'+company.company_name.trim().toLowerCase().replace(/\s+/g,' ')
+      const versions=revisions.get(group)??new Set<string>()
+      revisions.set(group,versions.add(bid))
+      evaluations.set(id,{id,group,revision:versions.size,...company,bidder_id:bid,checks,coverage:e.coverage,provisional:e.provisional,
         compliance_score:e.score,risk_level:e.risk??'N/A',decision_status:'PENDING',
         gstin:field('GSTN'),pan:field('PAN_MCA21'),rules_version:e.rules_version,
         decision_remarks:'',decided_at:null,decided_by:null})
@@ -101,5 +107,8 @@ export async function loadWorkspace(){
       details:String(p.reason??p.error??p.sha256??('Reference '+id)),previous_hash:row.previous_hash,record_hash:row.event_hash,raw:row})
   }
   for(const item of audit) if(item.bidder_id && !evaluations.has(item.bidder_id)) item.bidder_id=null
-  return {tenders:[...tenders.values()].reverse(),bidders:[...evaluations.values()].reverse(),audit}
+  const history=[...evaluations.values()].reverse()
+  const latest=new Map<string,BidderSubmission>()
+  for(const b of history) if(!latest.has(b.group))latest.set(b.group,b)
+  return {tenders:[...tenders.values()].filter(t=>uploaded.has(t.id)).reverse(),bidders:[...latest.values()],history,audit}
 }

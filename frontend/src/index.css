@@ -135,3 +135,18 @@
 @media (pointer: coarse) {
   .field, .intake input, .intake select, textarea { font-size: 16px; }
 }
+
+@layer components {
+  .sheet, .intake-panel { border-radius: 10px; box-shadow: 0 2px 4px #1c1f2606; overflow: hidden; }
+  .sheet-title { padding: 14px 16px; align-items: center; }
+  .field, .action, .outline-action { border-radius: 6px; min-height: 36px; }
+  .action, .field { min-height: 41px; }
+  .register td, .register th { padding: 12px 16px; }
+  button[hidden] { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    button { transition: background-color .16s, color .16s, box-shadow .16s; }
+    button.sheet:hover { background: var(--color-paper); }
+    main > div, .intake { animation: arrive .18s ease-out; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+  }
+}

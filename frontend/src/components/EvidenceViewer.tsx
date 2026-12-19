@@ -7,7 +7,6 @@ import {PageHeader} from './Brand'
 import {DecisionStamp} from './DecisionStamp'
 import {MiiRuler} from './MiiRuler'
 import {CheckStatusText,DecisionText,RiskText} from './StatusText'
-import {TeleprinterLog} from './TeleprinterLog'
 import {WeightedScoreBar} from './WeightedScoreBar'
 
 const factKey=(f:Fact)=>[f.document_id,f.page,f.field_name,f.value].join('|')
@@ -24,9 +23,8 @@ function Snippet({fact,lit,onSelect}:{fact:Fact,lit:boolean,onSelect:()=>void}){
 
 export function EvidenceViewer(){
   const {tenders,bidders,activeTenderBidders,selectedBidder:bidder,setSelectedBidderId,selectedCheckCode,setSelectedCheckCode,
-    freshEvaluationId,openDecisionModal,refreshWorkspace,openEvidence,pushToast,setActiveView}=useWorkspace()
+    history,openDecisionModal,refreshWorkspace,openEvidence,pushToast,setActiveView}=useWorkspace()
   const [query,setQuery]=useState('')
-  const [raw,showRaw]=useState(false)
   const [busy,wait]=useState(false)
   const pick=(id:string)=>{setSelectedBidderId(id);setSelectedCheckCode('')}
   const family=bidder?bidders.filter(b=>b.tender_id===bidder.tender_id):activeTenderBidders
@@ -45,11 +43,12 @@ export function EvidenceViewer(){
   </div>
 
   const tender=tenders.find(t=>t.id===bidder.tender_id)
+  const versions=history.filter(b=>b.group===bidder.group)
+  const archived=versions[0].id!==bidder.id
   const facts=[...new Map(bidder.checks.flatMap(c=>c.raw.evidence).map(f=>[factKey(f),f] as const)).values()]
   const documents=[...new Set(facts.map(f=>f.document_id))]
   const lit=new Set(active.raw.evidence.map(factKey))
   const notes=bidder.checks.filter(c=>c.raw.recommendation)
-  const fresh=freshEvaluationId===bidder.id
   function selectFact(f:Fact){
     const check=bidder.checks.find(c=>c.check===f.field_name)??bidder.checks.find(c=>c.raw.evidence.some(x=>factKey(x)===factKey(f)))
     if(check)setSelectedCheckCode(check.check)
@@ -58,7 +57,7 @@ export function EvidenceViewer(){
     wait(true)
     try{
       const result=await request<{id:string}>('/bidders/'+bidder.bidder_id+'/verify',{})
-      await refreshWorkspace();openEvidence(result.id,'',true)
+      await refreshWorkspace();openEvidence(result.id)
     }catch(e){pushToast({kind:'error',title:(e as Error).message})}finally{wait(false)}
   }
 
@@ -71,7 +70,7 @@ export function EvidenceViewer(){
           if(text.trim()&&hit.length&&!hit.some(b=>b.id===bidder.id))pick(hit[0].id)
         }}/>
       <select className="field w-auto max-w-64" aria-label="Bidder evaluation" value={bidder.id} onChange={e=>pick(e.target.value)}>
-        {(files.some(b=>b.id===bidder.id)?files:[bidder,...files]).map(b=><option key={b.id} value={b.id}>{b.company_name} · {b.compliance_score??'—'} · {b.id.slice(0,6)}</option>)}
+        {(files.some(b=>b.id===bidder.id)?files:[bidder,...files]).map(b=><option key={b.id} value={b.id}>{b.company_name} · {b.compliance_score??'—'} · v{b.revision}</option>)}
       </select>
     </PageHeader>
     {!!query.trim()&&!files.length&&<p role="status" className="text-[13px] text-stamp">No bidder matches this search.</p>}
@@ -83,19 +82,19 @@ export function EvidenceViewer(){
           <p className="text-xs text-muted [&_b]:font-mono [&_b]:font-normal [&_b]:text-ink">GSTIN <b>{bidder.gstin}</b> · PAN <b>{bidder.pan}</b> · Coverage <b>{bidder.coverage??'—'}%</b> · Rules <b>v{bidder.rules_version}</b></p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
+          {versions.length>1&&<select aria-label="Verification history" className="field w-auto" value={bidder.id} onChange={e=>pick(e.target.value)}>
+            {versions.map((b,i)=><option key={b.id} value={b.id}>Bid v{b.revision} · Check {versions.length-i}{i?' · Archived':' · Current'}</option>)}
+          </select>}
           <RiskText level={bidder.risk_level}/>
           {bidder.decision_status==='PENDING'?<DecisionText status="PENDING"/>:<DecisionStamp status={bidder.decision_status} small/>}
-          <button className="outline-action" disabled={busy} onClick={rerun}>{busy?'Verifying…':'Run verification again'}</button>
-          <button className="action" onClick={()=>openDecisionModal(bidder.id)}>{bidder.decision_status==='PENDING'?'Record decision':'View seal'}</button>
+          <button className="outline-action" hidden={archived} disabled={busy||archived} onClick={rerun}>{busy?'Verifying…':'Run verification again'}</button>
+          {archived&&bidder.decision_status==='PENDING'?<span>Archived · Read only</span>:<button className="action" onClick={()=>openDecisionModal(bidder.id)}>{bidder.decision_status==='PENDING'?'Record decision':'View seal'}</button>}
         </div>
       </div>
       <WeightedScoreBar checks={bidder.checks} score={bidder.compliance_score} provisional={bidder.provisional} active={active.check} onSelect={setSelectedCheckCode}/>
     </section>
 
-    <details key={bidder.id+fresh} className="sheet" open={fresh}>
-      <summary className="px-3 py-2 text-[13px] font-medium">Verification log <span className="font-mono text-xs text-muted">{bidder.checks.length} checks</span></summary>
-      <div className="border-t border-rule"><TeleprinterLog checks={bidder.checks} live={fresh}/></div>
-    </details>
+
 
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section className="sheet max-h-80 overflow-y-auto lg:sticky lg:top-3 lg:max-h-[calc(100svh-70px)]">
@@ -110,7 +109,7 @@ export function EvidenceViewer(){
 
       <div className="min-w-0 space-y-4">
         <section className="sheet">
-          <div className="sheet-title"><h2>Checks</h2><button className="link text-xs" aria-pressed={raw} onClick={()=>showRaw(!raw)}>{raw?'Hide data':'Show data'}</button></div>
+          <div className="sheet-title"><h2>Checks</h2></div>
           <div className="overflow-x-auto"><table className="register">
             <thead><tr><th>Requirement</th><th className="text-right">Weight</th><th>Result</th><th>Finding</th></tr></thead>
             <tbody>{bidder.checks.map(c=>{
@@ -130,7 +129,6 @@ export function EvidenceViewer(){
                 </dl>
                 {c.check==='LOCAL_CONTENT'&&<MiiRuler minimum={typeof rule.expected_value==='number'?rule.expected_value:null}
                   declared={[...new Set(c.raw.evidence.filter(f=>f.field_name==='LOCAL_CONTENT').map(f=>f.value).filter((v):v is number=>typeof v==='number'))]}/>}
-                {raw&&<pre className="mt-2 max-h-72 overflow-auto border border-rule bg-sheet p-2 font-mono text-[11px]">{JSON.stringify(c.raw,null,2)}</pre>}
               </td></tr>}</Fragment>
             })}</tbody>
           </table></div>

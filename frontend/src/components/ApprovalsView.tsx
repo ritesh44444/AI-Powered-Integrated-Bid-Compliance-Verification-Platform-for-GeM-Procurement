@@ -32,7 +32,7 @@ export function ApprovalsView(){
           const flagged=b.checks.filter(c=>['FAIL','MISSING','UNKNOWN'].includes(c.status))
           return <tr key={b.id} data-current={b.id===selectedBidder?.id}>
             <td className="min-w-44"><button className="link text-left font-medium" onClick={()=>openEvidence(b.id)}>{b.company_name}</button>
-              <div className="font-mono text-[11px] text-muted">{tenders.find(t=>t.id===b.tender_id)?.gem_bid_id} · {b.id.slice(0,6)}</div></td>
+              <div className="font-mono text-[11px] text-muted">{tenders.find(t=>t.id===b.tender_id)?.gem_bid_id} · v{b.revision}</div></td>
             <td className="text-right font-mono font-semibold">{b.compliance_score??'—'}</td>
             <td><RiskText level={b.risk_level}/></td>
             <td className="min-w-64">{flagged.map(c=><div key={c.id}><button className="link" onClick={()=>openEvidence(b.id,c.check)}>{c.label}</button>: {c.raw.reason}</div>)}

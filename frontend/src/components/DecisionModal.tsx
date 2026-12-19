@@ -13,7 +13,7 @@ const OPTIONS:[DecisionStatus,string,string][]=[
 
 /** Note sheet for the officer's decision. A sealed evaluation opens read-only. */
 export function DecisionModal(){
-  const {decisionModalBidderId:id,closeDecisionModal:close,bidders,tenders,commitDecision}=useWorkspace()
+  const {decisionModalBidderId:id,closeDecisionModal:close,history:bidders,username,tenders,commitDecision}=useWorkspace()
   const bidder=bidders.find(b=>b.id===id)
   const [decision,choose]=useState<DecisionStatus>('PENDING')
   const [remarks,write]=useState('')
@@ -55,7 +55,7 @@ export function DecisionModal(){
     <div ref={box} tabIndex={-1} className="my-auto w-full max-w-xl border border-ink bg-sheet outline-none">
       <div className="flex items-baseline justify-between gap-4 border-b border-ink px-5 py-3">
         <h2 id="decision-title" className="text-lg"><span lang="hi">निर्णय</span> <span className="font-normal text-muted">/</span> Decision</h2>
-        <span className="font-mono text-xs text-muted">{tender?.gem_bid_id} · {bidder.id.slice(0,6)}</span>
+        <span className="font-mono text-xs text-muted">{tender?.gem_bid_id} · v{bidder.revision}</span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-3">
         <div><p className="font-medium">{bidder.company_name}</p><p className="font-mono text-xs text-muted">{bidder.gstin}</p></div>
@@ -78,7 +78,7 @@ export function DecisionModal(){
             <input type="radio" name="decision" checked={decision===value} onChange={()=>{choose(value);fail('')}}/>
             <span><b className="font-semibold">{label}</b> <span className="text-[13px] text-muted">{text}</span></span></label>)}
         </fieldset>
-        <p className="text-[13px]"><span className="font-medium">Officer</span> <span className="font-mono">officer</span> <span className="text-muted">(recorded from your sign-in)</span></p>
+        <p className="text-[13px]"><span className="font-medium">Officer</span> <span className="font-mono">{username}</span> <span className="text-muted">(recorded from your sign-in)</span></p>
         <label className="block text-[13px] font-medium">Remarks
           <textarea className="field mt-1 font-normal" rows={3} maxLength={300} value={remarks} onChange={e=>{write(e.target.value);fail('')}}
             placeholder="State your reasons. They are recorded in the audit ledger."/></label>

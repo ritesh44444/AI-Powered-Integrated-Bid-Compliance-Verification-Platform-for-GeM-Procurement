@@ -6,18 +6,18 @@
 import {useEffect} from 'react'
 import {ApprovalsView} from './components/ApprovalsView'
 import {AuditTimelineView} from './components/AuditTimelineView'
-import {CaseTrail,KeyHints} from './components/CaseTrail'
+import {CaseTrail} from './components/CaseTrail'
 import {ComparisonView} from './components/ComparisonView'
 import {DashboardView} from './components/DashboardView'
 import {DecisionModal} from './components/DecisionModal'
-import {DemoDeckView} from './components/DemoDeckView'
+
 import {EvidenceViewer} from './components/EvidenceViewer'
 import {ToastContainer} from './components/ToastContainer'
 import {UploadView} from './components/UploadView'
 import {WorkspaceProvider,useWorkspace} from './context/WorkspaceContext'
 
 const VIEWS={dashboard:DashboardView,upload:UploadView,comparison:ComparisonView,evidence:EvidenceViewer,
-  approvals:ApprovalsView,audit:AuditTimelineView,deck:DemoDeckView}
+  approvals:ApprovalsView,audit:AuditTimelineView}
 
 function WorkspaceShell(){
   const {activeView}=useWorkspace()
@@ -26,7 +26,7 @@ function WorkspaceShell(){
   return <div className="flex min-h-svh flex-col">
     <CaseTrail/>
     <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-5 sm:px-6"><View/></main>
-    <KeyHints/>
+
     <DecisionModal/>
     <ToastContainer/>
   </div>

@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react'
 import {useWorkspace} from '../context/WorkspaceContext'
-import type {RiskLevel} from '../types/compliance'
+import {Category,Filters,category,type Filter} from './Category'
 import {matchesBidder,useBidderKeys} from '../utils/useBidderKeys'
 import {PageHeader} from './Brand'
 import {CheckStatusText,DecisionText,RiskText} from './StatusText'
@@ -13,11 +13,11 @@ export function ComparisonView(){
   const {tenders,activeTenderId,setActiveTenderId,activeTenderBidders,selectedBidder,setSelectedBidderId,
     openEvidence,openDecisionModal,setActiveView}=useWorkspace()
   const [query,setQuery]=useState('')
-  const [risk,setRisk]=useState<'ALL'|RiskLevel>('ALL')
+  const [risk,setRisk]=useState<Filter>('All bids')
   const [sort,setSort]=useState<{key:SortKey,up:boolean}>({key:'score',up:false})
   const columns=Object.keys(COLUMNS).filter(key=>activeTenderBidders.some(b=>b.checks.some(c=>c.check===key)))
   const rows=useMemo(()=>activeTenderBidders
-    .filter(b=>(risk==='ALL'||b.risk_level===risk)&&matchesBidder(b,query))
+    .filter(b=>(risk==='All bids'||category(b)===risk)&&matchesBidder(b,query))
     .sort((a,b)=>{
       const diff=sort.key==='name'?a.company_name.localeCompare(b.company_name):
         sort.key==='score'?a.compliance_score-b.compliance_score:a.coverage-b.coverage
@@ -36,12 +36,10 @@ export function ComparisonView(){
         </select></label>
       <button className="action" onClick={()=>setActiveView('upload')}>Add bidder</button>
     </PageHeader>
+    <Filters bids={activeTenderBidders} value={risk} onChange={setRisk}/>
     <div className="flex flex-wrap items-center gap-3">
       <input data-search type="search" className="field max-w-xs" aria-label="Search bidders" placeholder="Search name or GSTIN"
         value={query} onChange={e=>setQuery(e.target.value)}/>
-      <select className="field w-auto" aria-label="Filter by risk" value={risk} onChange={e=>setRisk(e.target.value as RiskLevel)}>
-        <option value="ALL">All risk levels</option><option value="LOW">Low risk</option><option value="MEDIUM">Medium risk</option><option value="HIGH">High risk</option>
-      </select>
       <span className="font-mono text-xs text-muted">{rows.length} of {activeTenderBidders.length}</span>
     </div>
     <section className="sheet">
@@ -56,7 +54,7 @@ export function ComparisonView(){
         </tr></thead>
         <tbody>{rows.map(b=><tr key={b.id} data-current={b.id===selectedBidder?.id}>
           <td className="min-w-44"><button className="link text-left font-medium" onClick={()=>openEvidence(b.id)}>{b.company_name}</button>
-            <div className="font-mono text-[11px] text-muted">{b.gstin} · rules v{b.rules_version} · {b.id.slice(0,6)}</div></td>
+            <div className="font-mono text-[11px] text-muted"><Category bid={b}/> · v{b.revision}</div></td>
           <td className="text-right font-mono font-semibold">{b.compliance_score??'—'}</td>
           <td><RiskText level={b.risk_level}/></td>
           <td className="text-right font-mono">{b.coverage??'—'}%</td>

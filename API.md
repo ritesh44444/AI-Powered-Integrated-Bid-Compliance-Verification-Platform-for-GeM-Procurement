@@ -7,10 +7,11 @@ All routes below use /api. JSON unless specified. IDs are strings. Errors use de
 | GET /health | — | {status:"ok"} |
 | GET /workspace | — | {events: ordered, authenticated audit events with subject IDs and snapshots} |
 | POST /auth/login | {username,password} | {access_token,token_type:"bearer"} |
-| POST /tenders | {title,evaluation_date:"YYYY-MM-DD"} | {id} |
+| POST /auth/logout | {} | {ok:true} |
+| POST /tenders | {title,evaluation_date:"YYYY-MM-DD"} | {id,reference} |
 | POST /tenders/{id}/documents | multipart file (PDF) | {document_id,rules:Rule[],warnings:string[]} |
 | PUT /tenders/{id}/rules | {rules:Rule[]} | {version:number} |
-| POST /tenders/{id}/bidders | {company_name} | {id} |
+| POST /tenders/{id}/bidders | {company_name,replaces?:current bidder ID} | {id} |
 | POST /bidders/{id}/documents | multipart file (one PDF per call) | {document_id,facts:Fact[],warnings:string[]} |
 | POST /bidders/{id}/verify | — | Evaluation |
 | GET /evaluations/{id} | — | Evaluation |
@@ -44,3 +45,6 @@ Use field_name equal to the matching Key. Emit numeric percentages for LOCAL_CON
 The officer can change weight (1–100), critical, applicable and the local threshold (0–100). Send the complete ordered rule list. A newer tender upload requires fresh confirmation. Reverification creates a new snapshot. One signed decision per snapshot. Save the returned evaluation ID for subsequent retrieval.
 
 A missing parser returns HTTP 503 on uploads. A missing registry module yields UNKNOWN on supplied references. The API process can start independently for contract testing.
+
+
+A tender reference is T- followed by the tender creation event sequence padded to six digits. Keep using the full id in routes. For revised bids, send the latest bidder ID as replaces, upload the complete new set to the returned ID and verify it. Duplicate file sets, stale replacements and signing superseded evaluations return 409. A failed attempt leaves the current evaluation unchanged.

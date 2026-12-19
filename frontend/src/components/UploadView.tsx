@@ -29,6 +29,7 @@ export function UploadView(){
   const [rules,edit]=useState<Rule[]>(activeTender?.rules??[])
   const [review,setReview]=useState(!activeTender?.confirmed)
   const [company,setCompany]=useState('')
+  const [replaces,replace]=useState('')
   const [bid,setBid]=useState('')
   const [packets,add]=useState<Packet[]>([])
   const [error,fail]=useState('')
@@ -38,7 +39,7 @@ export function UploadView(){
     wait(true);fail('')
     try{await action()}catch(e){fail((e as Error).message)}finally{wait(false)}
   }
-  function reset(){setCompany('');setBid('');add([]);fail('')}
+  function reset(){replace('');setCompany('');setBid('');add([]);fail('')}
   function update(i:number,patch:Partial<Rule>){
     edit(rules.map((r,index)=>i===index?{...r,...patch}:r))
   }
@@ -65,7 +66,7 @@ export function UploadView(){
         await refreshWorkspace();setActiveTenderId(id);edit(doc.rules);create(false);setReview(true)
       })
     }}>
-      <label className="block">Tender title<input required className={input} name="title" defaultValue="Office equipment procurement"/></label>
+      <label className="block">Tender title<input required className={input} name="title" placeholder="Enter tender title"/></label>
       <label className="block">Evaluation date<input className={input} type="date" required value={day} onChange={e=>date(e.target.value)}/></label>
       <DocumentPicker/>
       <button className={button}>Extract tender rules</button>
@@ -90,30 +91,41 @@ export function UploadView(){
       <form className={panel} onSubmit={e=>{
         e.preventDefault();const form=e.currentTarget;const files=new FormData(form).getAll('pdf') as File[]
         run(async()=>{
-          const id=bid||(await request<{id:string}>('/tenders/'+activeTender.id+'/bidders',{company_name:company})).id
+          const id=bid||(await request<{id:string}>('/tenders/'+activeTender.id+'/bidders',{company_name:company,replaces:replaces||null})).id
           setBid(id)
           for(const file of files){
             const result=await upload<Packet>('/bidders/'+id,file)
-            add(items=>[...items,{...result,name:file.name}])
+            add(items=>items.some(p=>p.document_id===result.document_id)?items:[...items,{...result,name:file.name}])
           }
           form.reset()
         })
       }}>
-        <label className="block">Company name<input className={input} required placeholder="Demo Cedar Devices" readOnly={!!bid} value={company} onChange={e=>setCompany(e.target.value)}/></label>
+        {!!activeTenderBidders.length&&<label className="block">Submission
+          <select className={input} disabled={!!bid} value={replaces} onChange={e=>{
+            const target=activeTenderBidders.find(b=>b.bidder_id===e.target.value)
+            replace(e.target.value);setCompany(target?.company_name??'');fail('')
+          }}>
+            <option value="">New bid</option>
+            <optgroup label="Revised bid">{activeTenderBidders.map(b=>
+              <option key={b.id} value={b.bidder_id}>Revise {b.company_name} · v{b.revision}</option>)}</optgroup>
+          </select>
+        </label>}
+        {replaces?<p className="text-muted">Upload the complete revised set. Once verified, it replaces the current bid and requires a new decision.</p>:
+        <label className="block">Company name<input className={input} required placeholder="Registered company name" readOnly={!!bid} value={company} onChange={e=>setCompany(e.target.value)}/></label>}
         <DocumentPicker key={packets.length} multiple/>
         <button className={button}>Extract evidence</button>
-        {bid&&<button className="ml-4 underline" type="button" onClick={reset}>New bidder</button>}
+        {bid&&<button className="ml-4 underline" type="button" onClick={reset}>Start over</button>}
       </form>
-      {packets.map(p=><section className={panel} key={p.document_id}><b>{p.name}</b>
+      {packets.map(p=><details className={panel} key={p.document_id}><summary>{p.name} · {p.facts.length} fields · {p.warnings.length} warnings</summary>
         {p.warnings.map((w,i)=><p key={i}>{w}</p>)}
         {!p.facts.length&&<p>No recognized evidence. Review manually.</p>}
         {p.facts.map((f,i)=><p key={i}>p.{f.page} · <mark>{f.evidence_snippet}</mark> · {f.extraction_method} · {Math.round(f.confidence*100)}% heuristic confidence</p>)}
-      </section>)}
-      <button className={button} disabled={!packets.length} onClick={()=>run(async()=>{
+      </details>)}
+      {!!packets.length&&<button className={button} onClick={()=>run(async()=>{
         const result=await request<Evaluation>('/bidders/'+bid+'/verify',{})
-        await refreshWorkspace();openEvidence(result.id,'',true)
-      })}>Run verification</button>
-      {!!activeTenderBidders.length&&<p>To rerun a previous evaluation, open its Bidder File.</p>}
+        await refreshWorkspace();openEvidence(result.id)
+      })}>Run verification</button>}
+
     </>}
     {busy&&<p role="status" className="processing"><LoaderCircle className="animate-spin" size={18}/>Processing documents… Scanned pages take longer, so keep this page open.</p>}
     {error&&<p role="alert" className="mt-4 rounded-lg border border-stamp text-stamp p-3">{error}</p>}
