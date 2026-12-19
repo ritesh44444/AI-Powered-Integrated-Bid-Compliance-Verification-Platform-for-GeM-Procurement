@@ -25,7 +25,8 @@ def rules_of(folder, name="tender.pdf"):
     ("cctv", {"GSTN", "PAN_MCA21", "DEBARMENT", "LOCAL_CONTENT", "OEM"}, 50),
     ("security", {"GSTN", "PAN_MCA21", "EPFO", "ESIC", "DEBARMENT"}, "UNSET"),
     ("stationery", {"GSTN", "PAN_MCA21", "UDYAM", "LOCAL_CONTENT"}, 20),
-    ("laptops", {"GSTN", "PAN_MCA21", "DIGILOCKER", "LOCAL_CONTENT", "OEM"}, 60)])
+    ("laptops", {"GSTN", "PAN_MCA21", "DIGILOCKER", "LOCAL_CONTENT", "OEM"}, 60),
+    ("smart_classrooms", set(parser.REQUIREMENTS), 60)])
 def test_tender(folder, applicable, local):
     rules = {r["id"]: r for r in rules_of(folder)}
     assert {k for k, r in rules.items() if r["applicable"]} == applicable
@@ -41,7 +42,8 @@ def test_tender(folder, applicable, local):
     ("stationery", "Demo Kagaz Stationers", ["bid_kagaz"], (100, 100, "LOW"), {}),
     ("stationery", "Demo Lekhani Supplies", ["bid_lekhani", "bid_lekhani_annexure"], (30.77, 30.77, "HIGH"),
      {"GSTN": "UNKNOWN", "UDYAM": "MISSING", "LOCAL_CONTENT": "UNKNOWN"}),
-    ("laptops", "Demo Ganak Computers", ["bid_ganak", "bid_ganak_gst"], (100, 100, "LOW"), {})])
+    ("laptops", "Demo Ganak Computers", ["bid_ganak", "bid_ganak_gst"], (100, 100, "LOW"), {}),
+    ("smart_classrooms", "Demo Vidya Infotech", ["bid"], (100, 100, "LOW"), {})])
 def test_bid(folder, company, files, expected, problems):
     facts = []
     for name in files:
@@ -50,6 +52,7 @@ def test_bid(folder, company, files, expected, problems):
         facts += out["facts"]
     checks = evaluate(company, "2026-12-19", rules_of(folder), facts)
     result = summarize(checks)
+    assert summarize(evaluate("any label", "2026-12-19", rules_of(folder), facts)) == result
     assert {c["rule"]["id"]: c["status"] for c in checks if c["status"] not in {"PASS", "NOT_APPLICABLE"}} == problems
     assert (result["score"], result["coverage"], result["risk"]) == expected
 

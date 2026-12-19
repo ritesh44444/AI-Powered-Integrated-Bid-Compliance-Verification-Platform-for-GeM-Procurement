@@ -3,10 +3,11 @@ from app.services.scoring import summarize
 import pytest
 
 
-def evaluate(key, values):
+def evaluate(key, values, named=("Demo Cedar",), typed="Anything"):
     rule = dict(id=key, applicable=True, critical=True, label=key, weight=10, expected_value=50)
     facts = [dict(field_name=key, value=v) for v in values]
-    return compliance.evaluate("Demo Cedar", "2026-12-19", [rule], facts)[0]
+    facts += [dict(field_name="COMPANY", value=v) for v in named]
+    return compliance.evaluate(typed, "2026-12-19", [rule], facts)[0]
 
 
 @pytest.mark.parametrize("values,status", [
@@ -45,3 +46,13 @@ def test_debarment_triggers_escalation(monkeypatch):
     assert out["status"] == "FAIL"
     assert "escalate" in out["recommendation"].lower()
     assert summarize([out])["risk"] == "HIGH"
+
+
+@pytest.mark.parametrize("named,status", [
+    (["Demo Cedar"], "PASS"), (["Demo Cedar", "demo  cedar", "Other Firm"], "PASS"), ([], "PASS"),
+    (["Other Firm"], "FAIL"), (["Demo Cedra"], "UNKNOWN")])
+def test_registry_is_compared_with_the_documents_not_the_label(named, status, monkeypatch):
+    monkeypatch.setattr(compliance, "lookup", lambda k, r: dict(
+        source=k, simulated=True, status="FOUND", verified_fields=dict(company="Demo Cedar", status="active")))
+    for typed in ("Demo Cedar", "test_company"):
+        assert evaluate("GSTN", ["DEMO-A"], named, typed)["status"] == status

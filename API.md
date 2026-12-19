@@ -19,6 +19,9 @@ All routes below use /api. JSON unless specified. IDs are strings. Errors use de
 | GET /evaluations/{id} | — | Evaluation |
 | POST /evaluations/{id}/decision | {outcome:"APPROVE" or "REJECT" or "CLARIFY",reason:nonblank string} | {id,officer,created_at} |
 | GET /evaluations/{id}/audit | — | {events:[{sequence,actor,action,timestamp_utc,previous_hash,event_hash,payload}]} |
+| GET /assistant | — | {ready:boolean,model:string} |
+| POST /assistant | {question,history:[{role:"user" or "assistant",text}],view,tender_id,evaluation_id,check_id} | {answer:string,sources:[{kind,id,label,pages}]}. Read-only |
+| POST /assistant/stream | same as /assistant | JSON lines while the answer is written: {status}, {text}, {restart:true} (discard the text so far), then {sources} or {error} |
 | GET /audit/verify | — | {valid:boolean,count:number} |
 
 Types below use TypeScript notation. Dates are ISO strings. Page numbers start at 1. Confidence is heuristic from 0 to 1.

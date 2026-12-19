@@ -1,4 +1,5 @@
 """Officer-confirmed checks using Member 2's simulated registry interface."""
+from collections import Counter
 from datetime import date, datetime, timezone
 from difflib import SequenceMatcher
 from uuid import uuid4
@@ -33,7 +34,15 @@ def norm(name):
 
 
 def evaluate(company_name, evaluation_date, rules, facts):
-    return [check(company_name, evaluation_date, rule, facts) for rule in rules]
+    """company_name is the officer's label for the bid and never affects a result.
+
+    Registry records are compared with the company the documents themselves name most often, so a bid
+    that borrows another firm's certificate is still caught.
+    """
+    names = [f["value"] for f in facts if f["field_name"] == "COMPANY" and f["value"] != "INVALID"]
+    usual = Counter(norm(name) for name in names).most_common(1)
+    company = next((name for name in names if usual and norm(name) == usual[0][0]), None)
+    return [check(company, evaluation_date, rule, facts) for rule in rules]
 
 
 def check(company, day, rule, facts):
@@ -58,10 +67,6 @@ def check(company, day, rule, facts):
     value = values.pop()
     if value == "INVALID":
         return result("UNKNOWN", "Unrecognized value", "Request corrected evidence")
-    names = [f for f in facts if f["field_name"] == "COMPANY"]
-    if any(norm(f["value"]) != norm(company) for f in names):
-        evidence += names
-        return result("UNKNOWN", "Bidder names disagree", "Confirm document ownership")
     if key == "LOCAL_CONTENT":
         target = rule["expected_value"]
         if type(value) not in (int, float) or not 0 <= value <= 100:
@@ -83,10 +88,14 @@ def check(company, day, rule, facts):
         return result("UNKNOWN", "Simulated portal unavailable", "Retry verification")
     record = registry["verified_fields"]
     if registry["status"] == "NOT_FOUND":
+        if all(f.get("extraction_method") == "ocr" for f in evidence):
+            # One misread character looks the same as a false reference, so never fail on a scan alone.
+            return result("UNKNOWN", "Scanned reference not found in simulated registry",
+                          "Compare the reference with the scan, or request a clearer copy")
         return result("FAIL", "Reference absent from simulated registry", "Check reference")
     if not record.get("company") or not record.get("status"):
         return result("UNKNOWN", "Incomplete simulated registry record", "Retry verification")
-    if norm(record["company"]) != norm(company):
+    if company and norm(record["company"]) != norm(company):
         if SequenceMatcher(None, norm(record["company"]), norm(company)).ratio() >= 0.85:
             return result("UNKNOWN", "Similar company names", "Review spelling and ownership")
         return result("FAIL", f"Registered to {record['company']} instead of {company}",
@@ -101,4 +110,5 @@ def check(company, day, rule, facts):
         return result("PASS", "No active debarment record in simulated list")
     if record["status"] != "active":
         return result("FAIL", "Inactive credential", "Request active credential")
-    return result("PASS", "Active simulated record matches bidder")
+    return result("PASS", f"Active simulated record matches {company}" if company else
+                  f"Active simulated record for {record['company']}. The documents name no company to compare")
