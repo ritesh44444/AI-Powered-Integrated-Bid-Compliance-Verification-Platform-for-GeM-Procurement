@@ -32,7 +32,7 @@ async def lifespan(app):
     app.state.engine.dispose()
 
 
-app = FastAPI(title="BidVerify AI • simulated verification", lifespan=lifespan)
+app = FastAPI(title="e-Anupalan • simulated verification", lifespan=lifespan)
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
@@ -129,7 +129,7 @@ def upload(key, file, actor, kind):
             raise ValueError("Evidence ID mismatch")
         result = parsed.model_dump()
     except (ValueError, RuntimeError, OSError) as error:
-        raise HTTPException(422, "Cannot parse PDF. Use 1–12 unlocked pages.") from error
+        raise HTTPException(422, "Cannot parse PDF. Use an unlocked PDF.") from error
     with tx() as c:
         db.append(c, key, actor, "upload", dict(**result, sha256=hashlib.sha256(raw).hexdigest()))
     return result

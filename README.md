@@ -1,4 +1,4 @@
-# BidVerify AI · CH-09
+# e-Anupalan (ई-अनुपालन) · CH-09
 
 A single FastAPI service serves a React officer workspace. All six government registries are simulated. Use fictional PDFs and DEMO- references only. Officers confirm tender rules and personally sign a decision with reasons. This is a hackathon prototype with no legal authority.
 
@@ -24,7 +24,7 @@ Open http://127.0.0.1:8000 and enter the generated password privately. The UI us
 
 ## Five-minute demo
 
-1. Choose Upload. Use [tender.pdf](demo/tender.pdf) and evaluation date 2026-12-19. Inspect eight extracted rules and confirm the 50% minimum.
+1. Choose Upload. Use [tender.pdf](demo/tender.pdf) and evaluation date 2026-12-19. Inspect the extracted rules and confirm the 50% minimum.
 2. Use the exact company names below. Extract evidence, run verification and inspect a check. Choose Upload again to add another bidder to the same tender.
 3. Open Bidder Comparison. Inspect the GSTN mismatch, 35% declaration and missing OEM authorization for Demo River Office. The unavailable EPFO response for Demo Sun Systems is unknown.
 4. Record a decision with a reason. In Audit Trail verify the chain. Reload and sign back in to check persistence. Rerunning preserves the old evaluation and decision.
@@ -35,7 +35,7 @@ Open http://127.0.0.1:8000 and enter the generated password privately. The UI us
 | [B](demo/bid-B.pdf) | Demo River Office | 60 | 95% | High |
 | [C](demo/bid-C.pdf) | Demo Sun Systems | 90 | 90% | Medium |
 
-For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside bid A before verification. [scan.pdf](demo/scan.pdf) tests OCR. The [document module](backend/app/services/README_parser.md) includes three additional multi-file cases, a scanned sample and regeneration instructions.
+For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside bid A before verification. [scan.pdf](demo/scan.pdf) tests OCR. [demo/cases](demo/cases/README.md) has four more fictional tenders with expected results. The [document module](backend/app/services/README_parser.md) includes three additional multi-file cases, a scanned sample and regeneration instructions.
 
 ## Interpretation and limits
 

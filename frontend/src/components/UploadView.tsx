@@ -44,7 +44,7 @@ export function UploadView(){
   }
   const step=creating?0:review?1:packets.length?3:2
   return <fieldset disabled={busy} className="intake min-w-0 text-sm">
-    <PageHeader hi="निविदा" en="Tender" note="Fictional PDFs only · 5 MiB and 20 pages per file · All registry checks are simulated."/>
+    <PageHeader hi="निविदा" en="Tender" note="Fictional PDFs only · Up to 5 MiB and 20 scanned pages per file · All registry checks are simulated."/>
     <ol className="progress-steps">{['Tender','Requirements','Bidder','Verification'].map((label,i)=>
       <li key={label} data-state={step===i?'here':step>i?'done':'next'} aria-current={step===i?'step':undefined}>
         <i>{step>i?<Check size={15}/>:i+1}</i>{label}

@@ -27,7 +27,7 @@ export function CaseTrail(){
     <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-b border-rule py-2 text-xs">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-4">
-          <button onClick={()=>setActiveView('dashboard')} aria-label="BidVerify AI, case register"><Brand/></button>
+          <button onClick={()=>setActiveView('dashboard')} aria-label="e-Anupalan, case register"><Brand/></button>
           {activeTender&&<span className="text-muted">File <span className="font-mono text-ink">{activeTender.gem_bid_id}</span> {activeTender.title}</span>}
         </div>
         <div className="flex items-center gap-4">
@@ -50,8 +50,8 @@ export function KeyHints(){
   const list=activeView==='comparison'||activeView==='approvals'
   return <footer className="sticky bottom-0 z-10 border-t border-rule bg-paper font-mono text-[11px] text-muted">
     <div className="mx-auto flex max-w-[1360px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-1.5 sm:px-6">
-      <span className="pointer-coarse:hidden">{list||activeView==='evidence'?<><kbd>J</kbd> next · <kbd>K</kbd> previous bidder · <kbd>/</kbd> search{list&&<> · <kbd>Enter</kbd> open file</>}</>:'BidVerify AI · CH-09'}</span>
-      <span>Fictional demo. All government verification services are simulated.</span>
+      <span className="pointer-coarse:hidden">{list||activeView==='evidence'?<><kbd>J</kbd> next · <kbd>K</kbd> previous bidder · <kbd>/</kbd> search{list&&<> · <kbd>Enter</kbd> open file</>}</>:'e-Anupalan · CH-09'}</span>
+      <span>Hackathon demo, not a government website. All registry checks are simulated.</span>
     </div>
   </footer>
 }

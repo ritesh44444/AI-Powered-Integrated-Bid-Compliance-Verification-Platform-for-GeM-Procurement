@@ -32,6 +32,38 @@
       "DEMO-GSTN-C": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-GSTN-N201": {
+        "company": "Demo Netra Vision",
+        "status": "active"
+      },
+      "DEMO-GSTN-D202": {
+        "company": "Demo Drishti Cameras",
+        "status": "active"
+      },
+      "DEMO-GSTN-W203": {
+        "company": "Demo Watchlist Traders",
+        "status": "active"
+      },
+      "DEMO-GSTN-S301": {
+        "company": "Demo Suraksha Services",
+        "status": "active"
+      },
+      "DEMO-GSTN-P302": {
+        "company": "Demo Prahari Guards",
+        "status": "active"
+      },
+      "DEMO-GSTN-K401": {
+        "company": "Demo Kagaz Stationers",
+        "status": "active"
+      },
+      "DEMO-GSTN-G501": {
+        "company": "Demo Ganak Computers",
+        "status": "active"
+      },
+      "DEMO-GSTN-L402": {
+        "company": "Demo Lekhni Supplies",
+        "status": "active"
       }
     },
     "unavailable": [
@@ -75,6 +107,38 @@
       "DEMO-PAN-C": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-PAN-N201": {
+        "company": "Demo Netra Vision",
+        "status": "active"
+      },
+      "DEMO-PAN-D202": {
+        "company": "Demo Drishti Cameras",
+        "status": "active"
+      },
+      "DEMO-PAN-W203": {
+        "company": "Demo Watchlist Traders",
+        "status": "active"
+      },
+      "DEMO-PAN-S301": {
+        "company": "Demo Suraksha Services",
+        "status": "active"
+      },
+      "DEMO-PAN-P302": {
+        "company": "Demo Prahari Guards",
+        "status": "active"
+      },
+      "DEMO-PAN-K401": {
+        "company": "Demo Kagaz Stationers",
+        "status": "active"
+      },
+      "DEMO-PAN-L402": {
+        "company": "Demo Lekhani Supplies",
+        "status": "active"
+      },
+      "DEMO-PAN-G501": {
+        "company": "Demo Ganak Computers",
+        "status": "active"
       }
     },
     "unavailable": []
@@ -116,6 +180,10 @@
       "DEMO-UDYAM-C": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-UDYAM-K401": {
+        "company": "Demo Kagaz Stationers",
+        "status": "active"
       }
     },
     "unavailable": []
@@ -149,6 +217,14 @@
       "DEMO-EPFO-B": {
         "company": "Demo River Office",
         "status": "active"
+      },
+      "DEMO-EPFO-S301": {
+        "company": "Demo Suraksha Services",
+        "status": "active"
+      },
+      "DEMO-EPFO-P302": {
+        "company": "Demo Prahari Guards",
+        "status": "inactive"
       }
     },
     "unavailable": [
@@ -193,9 +269,15 @@
       "DEMO-ESIC-C": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-ESIC-S301": {
+        "company": "Demo Suraksha Services",
+        "status": "active"
       }
     },
-    "unavailable": []
+    "unavailable": [
+      "DEMO-ESIC-P302"
+    ]
   },
   "DIGILOCKER": {
     "records": {
@@ -233,6 +315,10 @@
       },
       "DEMO-DIGILOCKER-C": {
         "company": "Demo Sun Systems",
+        "status": "active"
+      },
+      "DEMO-DL-G501": {
+        "company": "Demo Ganak Computers",
         "status": "active"
       }
     },
@@ -279,6 +365,22 @@
       "DEMO-DEBAR-FLAG": {
         "company": "Demo Watchlist Traders",
         "status": "debarred"
+      },
+      "DEMO-DEBAR-N201": {
+        "company": "Demo Netra Vision",
+        "status": "active"
+      },
+      "DEMO-DEBAR-D202": {
+        "company": "Demo Drishti Cameras",
+        "status": "active"
+      },
+      "DEMO-DEBAR-S301": {
+        "company": "Demo Suraksha Services",
+        "status": "active"
+      },
+      "DEMO-DEBAR-P302": {
+        "company": "Demo Prahari Guards",
+        "status": "active"
       }
     },
     "unavailable": [

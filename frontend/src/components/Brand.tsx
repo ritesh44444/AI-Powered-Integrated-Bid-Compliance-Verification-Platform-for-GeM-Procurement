@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 
 export function Brand(){
-  return <span className="font-serif text-lg font-bold whitespace-nowrap">BidVerify AI</span>
+  return <span className="font-serif text-lg font-bold whitespace-nowrap">e-Anupalan <span lang="hi" className="text-sm font-semibold text-muted">ई-अनुपालन</span></span>
 }
 
 /** Bilingual page header used on every screen. */

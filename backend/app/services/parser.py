@@ -15,7 +15,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 MAX_BYTES = 10 * 1024 * 1024
-MAX_PAGES = 20
+MAX_PAGES = 200
+MAX_OCR_PAGES = 20  # OCR takes seconds per page; selectable text takes milliseconds
+OCR_CAP = f"only the first {MAX_OCR_PAGES} scanned pages are read"
 MIN_TEXT = 30
 OCR_DPI = 300
 MAX_PIXELS = 25_000_000
@@ -52,7 +54,7 @@ SEEDS = {
 }
 KEYWORDS = {key: re.compile(pattern) for key, pattern in {
     "GSTN": r"(?i:\bGST(?:IN|N)\b|\bGST (?:registration|certificate)|goods and services tax (?:registration|identification))",
-    "PAN_MCA21": r"\bPAN\b(?![\s-]*(?i:india))|(?i:\bMCA(?:[\s-]?21)?\b|permanent account number)",
+    "PAN_MCA21": r"\bPAN\b(?![\s-]*(?i:india))|\bMCA(?:[\s-]?21)?\b|(?i:permanent account number)",
     "UDYAM": r"(?i:\bUdyam\b)",
     "EPFO": r"(?i:\bEPFO?\b|provident fund)",
     "ESIC": r"(?i:\bESIC?\b|state insurance)",
@@ -61,6 +63,30 @@ KEYWORDS = {key: re.compile(pattern) for key, pattern in {
     "LOCAL_CONTENT": r"(?i:\blocal[\s-]+content\b)",
     "OEM": r"(?i:\bOEM\b|original equipment manufacturer|manufacturer'?s? authori[sz]ation)",
 }.items()}
+# Real tenders word requirements more loosely than bids label their evidence.
+TENDER_WORDS = {**KEYWORDS, **{key: re.compile(pattern) for key, pattern in {
+    "GSTN": KEYWORDS["GSTN"].pattern + r"|\bGST (?i:documents?|details)\b|(?i:goods\s*(?:and|&)\s*ser\s?vices?\s+tax\s+registration)",
+    "EPFO": KEYWORDS["EPFO"].pattern + r"|\bPF\b",
+    "LOCAL_CONTENT": KEYWORDS["LOCAL_CONTENT"].pattern + r"|\bMII Compliance\b[^.]{0,40}\bYes\b",
+    # "OEM" alone is everywhere (turnover relief, escalation contacts); only authorization is a requirement.
+    "OEM": r"(?i:(?:\bOEMs?\b|original equipment manufacturer|\bmanufacturer)[^.;]{0,60}\bauthori[sz]"
+           r"|\bauthori[sz]ation\b[^.;]{0,60}(?:\bOEMs?\b|original equipment|manufacturer))",
+}.items()}}
+# Wording that mentions a topic without asking the bidder for evidence of it.
+NOISE = {key: re.compile(pattern, re.I) for key, pattern in {
+    "GSTN": r"\binvoice\b(?!.*\b(?:registration|certificate)\b)|INR per day",
+    "EPFO": r"INR per day",
+    "ESIC": r"INR per day",
+    "DEBARMENT": r"\b(?:liable|may|will|shall|can)\b(?:\s+(?!not\b)\w+){0,4}\s+(?:debar|blacklist)"
+                 r"|\b(?:lead|leads|result|results)\s+(?:to|in)\b[^.;]{0,40}(?:debar|blacklist)",
+    "LOCAL_CONTENT": r"\bMII Compliance\b[^.]{0,40}\bNo\b",
+    "OEM": r"authori[sz]ed service provider",
+}.items()}
+# A short line must ask for something; "EPFO Employees Provident Fund Organization" is a glossary entry.
+ASKS = re.compile(r"\b(?:shall|must|required|mandatory|should|need|registration|certificates?|cop(?:y|ies)|upload\w*|submit\w*|"
+                  r"enclosed?|attach\w*|yes|norms|clearance|letter|form|valid)\b", re.I)
+OEM_LETTER = re.compile(r"\b(?:OEM|manufacturer'?s?) authori[sz]ation|authori[sz]ation (?:certificate|form|letter)", re.I)
+PREFERENCE = re.compile(r"purchase preference|credentials are validated|validated online|\bavail\b", re.I)
 OBLIGATION = re.compile(r"\b(?:shall|must|required|mandatory|should|need to)\b", re.I)
 WAIVED = re.compile(r"\bnot\s+(?:be\s+)?(?:required|applicable|mandatory|necessary)\b"
                     r"|\b(?:is|are|be|remains?)\s+(?:\w+\s+)?optional\b|\(optional\)|\boptional\s*[.;:]?$", re.I)
@@ -77,13 +103,26 @@ def _ocr(image):
     return pytesseract.image_to_string(image, lang="eng", timeout=OCR_TIMEOUT)
 
 
+def _undouble(text):
+    """Some PDFs fake bold by printing each word twice ("GSTGST registrationregistration")."""
+    words = re.findall(r"[^\W\d_]{3,}", text)
+    doubled = [w for w in words if len(w) >= 6 and w[:len(w) // 2] == w[len(w) // 2:]]
+    if len(doubled) < 8 or len(doubled) < 0.15 * len(words):
+        return text
+    def half(m):
+        word, middle = m.group(), len(m.group()) // 2
+        return word[:middle] if len(word) % 2 == 0 and word[:middle] == word[middle:] else word
+    return re.sub(r"\S{2,}", half, text)
+
+
 def _clean(text):
+    text = _undouble(text)
     text = text.translate(str.maketrans({"–": "-", "—": "-", "‑": "-", "’": "'", "\xa0": " "}))
     # The rotated demo watermark is extracted in pieces, possibly between a label and its value.
     return re.sub(r"(?m)^[ \t]*(?:(?:DEMO|FICTIONAL|-)[ \t]*)+$", "", text)
 
 
-def _read_page(doc, index):
+def _read_page(doc, index, ocr=True):
     """Return (text, method, problem) for one page."""
     with _mupdf:
         page = doc[index]
@@ -95,6 +134,8 @@ def _read_page(doc, index):
         pix = page.get_pixmap(dpi=max(dpi, 1), colorspace=pymupdf.csGRAY)
         if pix.is_unicolor:
             return "", "text", None  # genuinely blank page
+        if not ocr:
+            return text, "text", OCR_CAP
         png = pix.tobytes("png")
     try:
         with Image.open(BytesIO(png)) as image:
@@ -124,10 +165,14 @@ def _read(pdf):
             return broken("password protected")
         if not count:
             return broken("no pages")
-        pages, problems, warnings = [], [], []
+        pages, problems, warnings, scanned, skipped = [], [], [], 0, []
         for index in range(min(count, MAX_PAGES)):
             try:
-                text, method, problem = _read_page(doc, index)
+                text, method, problem = _read_page(doc, index, scanned < MAX_OCR_PAGES)
+                if problem == OCR_CAP:
+                    skipped.append(index + 1)
+                    problem = None
+                scanned += method == "ocr" or bool(problem)
             except Exception as error:
                 text, method, problem = "", "text", f"page error ({type(error).__name__})"
             if text.strip():
@@ -135,6 +180,9 @@ def _read(pdf):
             if problem:
                 problems.append((index + 1, problem))
                 warnings.append(f"Page {index + 1} is unreadable: {problem}")
+        if skipped:
+            problems.append((skipped[0], OCR_CAP))
+            warnings.append(f"{len(skipped)} scanned pages from page {skipped[0]} were not read: {OCR_CAP}")
         if count > MAX_PAGES:
             problems.append((MAX_PAGES + 1, f"only the first {MAX_PAGES} pages are read"))
             warnings.append(f"Only the first {MAX_PAGES} of {count} pages were read")
@@ -151,7 +199,7 @@ def _read(pdf):
 
 # ------------------------------------------------------------------ tender
 
-NUMBERED = re.compile(r"(?m)^\s*(?=(?:clause\s+)?\d+(?:(?:\.\d+)*[.)]|(?:\.\d+)+)\s+\S|[•▪]\s*\S|\([a-z]\)\s)", re.I)
+NUMBERED = re.compile(r"(?m)^\s*(?=(?:clause\s+)?\d+(?:(?:\.\d+)*[.)]|(?:\.\d+)+)\s+\S|[•▪●\uf0b7]\s*\S|\([a-z]\)\s)", re.I)
 
 
 def _clauses(pages):
@@ -176,9 +224,18 @@ def _match_clauses(clauses):
     best = {}
     for column, key in enumerate(keys):
         for row, text in enumerate(texts):
-            score = float(similar[row, column]) + (0.5 if KEYWORDS[key].search(text) else 0)
-            if score < CLAUSE_THRESHOLD:
+            named = TENDER_WORDS[key].search(text)
+            score = float(similar[row, column]) + (0.5 if named else 0)
+            if score < CLAUSE_THRESHOLD or not named and (key == "OEM" or not OBLIGATION.search(text)):
                 continue
+            if len(text.split()) < 9 and not ASKS.search(text) and not THRESHOLD.search(text):
+                continue
+            if key == "OEM" and OEM_LETTER.search(text):
+                score += 0.2
+            if key in NOISE and NOISE[key].search(text):
+                continue
+            if key == "UDYAM" and PREFERENCE.search(text):
+                score -= 0.4
             # Prefer a full requirement over a heading or passing mention.
             score += 0.2 * bool(OBLIGATION.search(text)) - 0.3 * (len(text.split()) < 6)
             if key == "LOCAL_CONTENT" and THRESHOLD.search(text):
@@ -202,7 +259,7 @@ def _number(text):
 
 
 def parse_tender(pdf: bytes, document_id: str) -> dict:
-    """Extract the eight requirement rules. An unreadable tender yields no rules."""
+    """Extract the requirement rules. An unreadable tender yields no rules."""
     pages, _, warnings = _read(pdf)
     clauses = _clauses(pages)
     if not clauses:
@@ -214,14 +271,18 @@ def parse_tender(pdf: bytes, document_id: str) -> dict:
         _, page, text = matches.get(key, (0, None, ""))
         applicable = page is not None
         waived, mixed = _waiver(text)
-        if not applicable:
+        if key == "UDYAM" and PREFERENCE.search(text):
+            applicable = False
+            warnings.append("UDYAM: only mentioned for the optional MSE preference, marked not applicable. Please confirm")
+        elif not applicable:
             warnings.append(f"{key}: no matching clause found, marked not applicable")
         elif waived:
             applicable = False
             warnings.append(f"{key}: clause says it is not required, marked not applicable. Please confirm")
         elif mixed:
             warnings.append(f"{key}: clause has both required and optional wording, marked applicable. Please confirm")
-        at = 0
+        named = TENDER_WORDS[key].search(text)
+        at = named.start() if named else 0
         if key == "LOCAL_CONTENT" and page is not None:
             # Read from the local-content wording onwards so other percentages are not picked up.
             mention = KEYWORDS[key].search(text)
@@ -326,6 +387,12 @@ def _references(text):
             yield key, m.group(), UNLABELLED, m.start(), m.end()
 
 
+def _repair_ocr(ref):
+    """OCR confuses O/0 and I/1 in the numeric tail of a reference such as DEMO-GSTN-A001."""
+    m = re.fullmatch(r"(DEMO-[A-Z]+-[A-Z])(?=[OI]*\d)([\dOI]{2,})", ref)
+    return m.group(1) + m.group(2).translate(str.maketrans("OI", "01")) if m else ref
+
+
 def _company(text):
     for m in COMPANY.finditer(text):
         value, same_line, end = _after_label(text, m.end())
@@ -401,6 +468,13 @@ def parse_bid(pdf: bytes, document_id: str) -> dict:
         for name, value, confidence, start, end in (
                 *_company(text), *_references(text),
                 *_local_content(text, warnings, number), *_oem_expiry(text, warnings, number)):
+            if method == "ocr" and isinstance(value, str) and name in LABELS:
+                fixed = _repair_ocr(value)
+                if fixed != value:
+                    warning = f"Page {number}: scan reads {value}, taken as {fixed}. Please check"
+                    if warning not in warnings:
+                        warnings.append(warning)
+                    value = fixed
             if (name, value) in seen:
                 continue
             seen.add((name, value))

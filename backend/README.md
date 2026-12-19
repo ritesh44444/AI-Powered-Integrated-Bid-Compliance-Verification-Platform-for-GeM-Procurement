@@ -1,4 +1,4 @@
-# BidVerify AI • backend handoff
+# e-Anupalan • backend handoff
 
 Member 1 owns the API, database, compliance, scoring, sign-off, audit and deployment. See [API.md](../API.md) for payloads and the parser and registry interfaces.
 
