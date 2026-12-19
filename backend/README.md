@@ -21,7 +21,7 @@ Default SQLite data lives in bidverify.db. Set DATABASE_URL to a PostgreSQL 14+ 
 
 ## Integration
 
-Merge Member 2's parser.py and rules.py and the demo PDFs before the full smoke test. Member 2 supplies lookup(key, ref), Member 1 evaluates rules. Merge the React client separately. Check that test_integrated.py runs without skipping. To serve the built UI locally, run npm ci and npm run build in frontend/ then set SERVE_UI=1 and restart the API. Otherwise use the Vite proxy.
+The bundled prototype provides parser.py, rules.py and fictional PDF fixtures. Member 2 can replace the modules using the same interfaces. Check that test_integrated.py runs without skipping. To serve the built UI locally, run npm ci and npm run build in frontend/ then set SERVE_UI=1 and restart the API. Otherwise use the Vite proxy.
 
 Use demo/tender.pdf with date 2026-12-19. Confirm the eight rules and create separate bidders for the following fictional cases.
 

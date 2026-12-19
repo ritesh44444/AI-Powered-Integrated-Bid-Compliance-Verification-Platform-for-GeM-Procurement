@@ -220,7 +220,7 @@ export const DashboardView: React.FC = () => {
         <section className="bg-white border border-[#E2E8F0] rounded-lg p-5 space-y-4">
           <div>
             <h2 className="font-display font-semibold text-[15px] text-[#0F172A]">
-              Statutory Check Breakdown
+              Tender check breakdown
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">
               Pass, unresolved, and failure counts across all evaluated bids.

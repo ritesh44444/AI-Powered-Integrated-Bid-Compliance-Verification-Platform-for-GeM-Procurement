@@ -1,36 +1,46 @@
 # BidVerify AI · CH-09
 
-Fictional procurement demo. All government verification is simulated. Decisions belong to officers. The frontend provides a bid-compliance workspace with sample data and optional backend connectivity. See [API contract and ownership](API.md) and [implementation plan](plan.md). Backend support currently includes API health and standalone weighted scoring; other API routes remain part of the target contract.
+A single FastAPI service serves a React officer workspace. All six government registries are simulated. Use fictional PDFs and DEMO- references only. Officers confirm tender rules and personally sign a decision with reasons. This is a hackathon prototype with no legal authority.
 
-## Local setup
+## Run locally
 
-Use Python 3.12, Node 22.12+ and Tesseract with English data. In one terminal run
+Use Python 3.12, Node 22.12+ and Tesseract with English data. From the repository root in bash or zsh, run the following commands. If Homebrew installed node@22 on Apple Silicon, first run `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"`.
 
 ~~~sh
-cd backend
+cd frontend
+npm ci
+npm run build
+cd ../backend
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python -m pytest -q
-python -m uvicorn app.main:app --reload
+export OFFICER_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+printenv OFFICER_PASSWORD
+SERVE_UI=1 python -m uvicorn app.main:app --port 8000
 ~~~
 
-In a second terminal run
+Open http://127.0.0.1:8000 and enter the generated password privately. The UI uses the demo officer account. For frontend hot reloading run npm run dev in frontend/ in another terminal. Vite proxies /api to port 8000. SQLite is the local default. Set DATABASE_URL for PostgreSQL. See [backend setup and deployment](backend/README.md) and [API contract](API.md).
 
-~~~sh
-cd frontend
-# For Homebrew node@22 on Apple Silicon
-export PATH="/opt/homebrew/opt/node@22/bin:$PATH"
-npm install
-npm run dev
-~~~
+## Five-minute demo
 
-Open the Vite URL. The development server proxies /api to port 8000. Check /api/health before integrating uploads.
+1. Choose Upload. Use [tender.pdf](demo/tender.pdf) and evaluation date 2026-12-19. Inspect eight extracted rules and confirm the 50% minimum.
+2. Use the exact company names below. Extract evidence, run verification and inspect a check. Choose Upload again to add another bidder to the same tender.
+3. Open Bidder Comparison. Inspect the GSTN mismatch, 35% declaration and missing OEM authorization for Demo River Office. The unavailable EPFO response for Demo Sun Systems is unknown.
+4. Record a decision with a reason. In Audit Trail verify the chain. Reload and sign back in to check persistence. Rerunning preserves the old evaluation and decision.
 
-## Scoring
+| PDF | Fictional company | Expected score | Coverage | Risk |
+|---|---|---:|---:|---|
+| [A](demo/bid-A.pdf) | Demo Cedar Devices | 100 | 100% | Low |
+| [B](demo/bid-B.pdf) | Demo River Office | 60 | 95% | High |
+| [C](demo/bid-C.pdf) | Demo Sun Systems | 90 | 90% | Medium |
 
-Only passing checks earn weight. Both passing and failing checks count toward coverage. Unavailable and missing evidence earn no credit. Critical unresolved checks make the score provisional. See plan section 5 for risk thresholds. Tests use synthetic check inputs.
+For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside bid A before verification. [scan.pdf](demo/scan.pdf) tests OCR. All demo documents come from [generate.py](demo/generate.py).
 
-## Credits
+## Interpretation and limits
 
-OpenAI Codex assisted with the contract, scaffolding, scoring and tests. The starter uses FastAPI, Uvicorn, React, TypeScript, Vite, Tailwind CSS, pytest and HTTPX. Storage and document dependencies are listed in backend/requirements.txt for integration.
+Score is passing weight divided by applicable weight, multiplied by 100. Coverage counts both passes and failures. Missing and unavailable evidence earn no credit. Unresolved critical checks make the score provisional. Risk follows [plan section 5](plan.md). The UI reads persisted server evaluations and never substitutes local scores if the API fails.
+
+The integrated parser uses English keyword and pattern matching with PyMuPDF and Tesseract. Confidence is heuristic. The shared simulated registry adapter uses fictional records. DigiLocker checks a reference and company only. The audit chain is tamper-evident against ordinary modifications. A database administrator could rewrite it. The workspace reads the full event history and uses a single demo officer, suitable for small demos.
+
+OpenAI Codex assisted with implementation, integration, tests and documentation. Libraries include React, TypeScript, Vite, Tailwind CSS, Lucide, FastAPI, Uvicorn, SQLAlchemy, Pydantic, psycopg, PyMuPDF, Pillow, pytesseract, pytest and HTTPX.

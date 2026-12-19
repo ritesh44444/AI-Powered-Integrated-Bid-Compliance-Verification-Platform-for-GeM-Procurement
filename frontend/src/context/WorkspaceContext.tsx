@@ -17,7 +17,7 @@ function useSession(){
   const selectedBidder=bidders.find(b=>b.id===selectedBidderId)??activeTenderBidders[0]??bidders[0]
   const dismissToast=(id:string)=>notify(list=>list.filter(x=>x.id!==id))
   function pushToast(message:Omit<ToastMessage,'id'>){
-    const id=crypto.randomUUID()
+    const id=String(Date.now())+'-'+Math.random()
     notify(list=>[...list,{id,...message}])
     setTimeout(()=>dismissToast(id),4500)
   }

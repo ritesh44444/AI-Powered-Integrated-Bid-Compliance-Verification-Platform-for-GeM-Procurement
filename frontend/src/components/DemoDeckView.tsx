@@ -157,7 +157,7 @@ export const DemoDeckView: React.FC = () => {
                 <p className="font-mono text-2xl font-semibold text-[#0F172A] tabular-nums mt-1">
                   {stats.totalBidders}
                 </p>
-                <p className="text-xs text-[#64748B] mt-1">8 checks each</p>
+                <p className="text-xs text-[#64748B] mt-1">Checks follow confirmed tender rules</p>
               </div>
               <div className="p-5">
                 <p className="text-xs text-[#64748B]">Avg. score</p>

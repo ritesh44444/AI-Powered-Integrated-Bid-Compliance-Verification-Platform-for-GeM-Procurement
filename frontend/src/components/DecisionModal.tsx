@@ -59,7 +59,7 @@ export const DecisionModal: React.FC = () => {
   const isRiskyOverride =
     decision === 'APPROVED' &&
     (bidder.risk_level === 'HIGH' || bidder.risk_level === 'CRITICAL');
-  const failedChecks = bidder.checks.filter((c) => c.status === 'FAIL');
+  const failedChecks = bidder.checks.filter((c) => ['FAIL','MISSING','UNKNOWN'].includes(c.status));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +79,7 @@ export const DecisionModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4"
+      className="fixed inset-0 z-50 overflow-y-auto flex items-start justify-center bg-[#0F172A]/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="decision-modal-title"
@@ -126,11 +126,11 @@ export const DecisionModal: React.FC = () => {
           {failedChecks.length > 0 && (
             <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-md px-4 py-3 space-y-1">
               <p className="text-xs font-semibold text-[#B91C1C]">
-                {failedChecks.length} failed statutory check{failedChecks.length > 1 ? 's' : ''}
+                {failedChecks.length} flagged tender check{failedChecks.length > 1 ? 's' : ''}
               </p>
               {failedChecks.map((chk) => (
                 <p key={chk.id} className="text-xs text-[#7F1D1D]">
-                  <span className="font-mono font-medium">{chk.check}:</span> {chk.reason}
+                  <span className="font-mono font-medium">{chk.check} · {chk.status}</span>  {chk.reason}
                 </p>
               ))}
             </div>
