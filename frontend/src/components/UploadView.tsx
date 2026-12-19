@@ -1,11 +1,12 @@
 import {useState} from 'react'
 import {CloudUpload, FileCheck2, Check, LoaderCircle} from 'lucide-react'
 import {useWorkspace} from '../context/WorkspaceContext'
+import {PageHeader} from './Brand'
 import {request,upload} from '../services/complianceApi'
 import type {Rule,Fact,Evaluation} from '../contracts'
 
-const panel='intake-panel paper space-y-5'
-const input='block rounded-md border border-slate-300 px-3 py-2 mt-1 w-full text-sm'
+const panel='intake-panel space-y-4'
+const input='field mt-1'
 const button='action'
 type Packet={document_id:string,facts:Fact[],warnings:string[],name:string}
 
@@ -43,8 +44,7 @@ export function UploadView(){
   }
   const step=creating?0:review?1:packets.length?3:2
   return <fieldset disabled={busy} className="intake min-w-0 text-sm">
-    <h1 className="font-display text-2xl font-bold">Upload tender and bids</h1>
-    <p>Fictional PDFs only · 5 MiB and 20 pages per file · All registry checks are simulated.</p>
+    <PageHeader hi="निविदा" en="Tender" note="Fictional PDFs only · 5 MiB and 20 pages per file · All registry checks are simulated."/>
     <ol className="progress-steps">{['Tender','Requirements','Bidder','Verification'].map((label,i)=>
       <li key={label} data-state={step===i?'here':step>i?'done':'next'} aria-current={step===i?'step':undefined}>
         <i>{step>i?<Check size={15}/>:i+1}</i>{label}
@@ -71,13 +71,13 @@ export function UploadView(){
       <button className={button}>Extract tender rules</button>
     </form>:review?<section className={panel}>
       <h2 className="font-semibold text-base">Confirm tender requirements</h2>
-      {activeTender?.warnings.map((w,i)=><p key={i} className="text-amber-800">{w}</p>)}
+      {activeTender?.warnings.map((w,i)=><p key={i} className="text-ochre-ink">{w}</p>)}
       {!rules.length&&<p>No supported rules. Start a new tender with a readable PDF.</p>}
-      {rules.map((rule,i)=><div key={rule.id} className="flex flex-wrap gap-4 items-center border-t border-slate-200 pt-3">
+      {rules.map((rule,i)=><div key={rule.id} className="flex flex-wrap gap-4 items-center border-t border-rule pt-3">
         <label><input type="checkbox" checked={rule.applicable} onChange={()=>update(i,{applicable:!rule.applicable})}/> Apply</label>
-        <div className="flex-1 min-w-48"><b>{rule.label}</b><p className="text-xs text-slate-600">{rule.source_page ? 'p.'+rule.source_page+' · '+rule.source_snippet : 'No matching clause'}</p></div>
-        {rule.id==='LOCAL_CONTENT'&&<label>Minimum % <input className="border w-20 rounded p-1" type="number" placeholder="Set %" value={typeof rule.expected_value==='number'?rule.expected_value:''} onChange={e=>update(i,{expected_value:e.target.value?e.target.valueAsNumber:"UNSET"})}/></label>}
-        <label>Weight <input className="border w-16 rounded p-1" type="number" value={rule.weight} onChange={e=>update(i,{weight:e.target.valueAsNumber})}/></label>
+        <div className="flex-1 min-w-48"><b>{rule.label}</b><p className="text-xs text-muted">{rule.source_page ? 'p.'+rule.source_page+' · '+rule.source_snippet : 'No matching clause'}</p></div>
+        {rule.id==='LOCAL_CONTENT'&&<label>Minimum % <input className="border border-rule w-20 rounded p-1" type="number" placeholder="Set %" value={typeof rule.expected_value==='number'?rule.expected_value:''} onChange={e=>update(i,{expected_value:e.target.value?e.target.valueAsNumber:"UNSET"})}/></label>}
+        <label>Weight <input className="border border-rule w-16 rounded p-1" type="number" value={rule.weight} onChange={e=>update(i,{weight:e.target.valueAsNumber})}/></label>
         <label><input type="checkbox" checked={rule.critical} onChange={()=>update(i,{critical:!rule.critical})}/> Critical</label>
       </div>)}
       <button className={button} disabled={!rules.some(r=>r.applicable)||rules.some(r=>r.applicable&&r.id==="LOCAL_CONTENT"&&typeof r.expected_value!=="number")} onClick={()=>run(async()=>{
@@ -86,7 +86,7 @@ export function UploadView(){
       })}>Confirm rules</button>
     </section>:<>
       <div className="flex gap-4 mb-4">{rules.length} rules confirmed
-        <button className="text-blue-900 underline" onClick={()=>setReview(true)}>Review rules</button></div>
+        <button className="link" onClick={()=>setReview(true)}>Review rules</button></div>
       <form className={panel} onSubmit={e=>{
         e.preventDefault();const form=e.currentTarget;const files=new FormData(form).getAll('pdf') as File[]
         run(async()=>{
@@ -111,11 +111,11 @@ export function UploadView(){
       </section>)}
       <button className={button} disabled={!packets.length} onClick={()=>run(async()=>{
         const result=await request<Evaluation>('/bidders/'+bid+'/verify',{})
-        await refreshWorkspace();openEvidence(result.id)
+        await refreshWorkspace();openEvidence(result.id,'',true)
       })}>Run verification</button>
-      {!!activeTenderBidders.length&&<p>To rerun a previous evaluation, open its Evidence Viewer.</p>}
+      {!!activeTenderBidders.length&&<p>To rerun a previous evaluation, open its Bidder File.</p>}
     </>}
     {busy&&<p role="status" className="processing"><LoaderCircle className="animate-spin" size={18}/>Processing documents…</p>}
-    {error&&<p role="alert" className="mt-4 rounded-lg bg-red-50 text-red-700 p-3">{error}</p>}
+    {error&&<p role="alert" className="mt-4 rounded-lg border border-stamp text-stamp p-3">{error}</p>}
   </fieldset>
 }

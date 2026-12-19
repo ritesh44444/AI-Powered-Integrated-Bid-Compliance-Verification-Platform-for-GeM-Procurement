@@ -1,6 +1,8 @@
 import type { Check, Evaluation, Rule } from '../contracts'
 import type { AuditRecord, BidderSubmission, DecisionStatus, Tender, VerificationCheck } from '../types/compliance'
 
+import { findBreak } from '../utils/chain'
+
 let token = ''
 export async function request<T>(path: string, body?: unknown, method=body===undefined?'GET':'POST'):Promise<T>{
   const headers = new Headers()
@@ -20,6 +22,12 @@ export async function login(password:string){
   token=(await request<{access_token:string}>('/auth/login',{username:'officer',password})).access_token
 }
 
+/** Re-reads the existing workspace route as text so number formatting survives hashing. */
+export async function locateBreak(){
+  const response=await fetch('/api/workspace',{headers:{Authorization:'Bearer '+token}})
+  return response.ok?findBreak(await response.text()):null
+}
+
 export function upload<T>(route:string, file:File){
   const form=new FormData()
   form.append('file',file)
@@ -33,7 +41,7 @@ function checkView(c:Check, time:string):VerificationCheck{
     clause_ref:'Tender p.'+(c.rule.source_page??'—')+(c.rule.critical?' · Critical':''),
     reason:[c.reason,c.recommendation].filter(Boolean).join(' · '),
     connector:r?.source??'Tender requirement',simulated:!!r,
-    extracted_value:c.evidence.map(x=>String(x.value)).join(' / ')||'No evidence',
+    extracted_value:[...new Set(c.evidence.map(x=>String(x.value)))].join(' / ')||'No evidence',
     verified_value:r? [r.status,...Object.values(r.verified_fields)].join(' · '):
       c.rule.id==='LOCAL_CONTENT'?'Minimum '+c.rule.expected_value+'%':c.rule.source_snippet,
     verified_source_note:[c.rule.source_snippet,r?.explanation,r?.request_id].filter(Boolean).join(' · '),

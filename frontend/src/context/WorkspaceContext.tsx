@@ -1,6 +1,6 @@
 import {Login} from '../components/Login'
 import React,{createContext,useContext,useState} from 'react'
-import {loadWorkspace,login,request} from '../services/complianceApi'
+import {loadWorkspace,locateBreak,login,request} from '../services/complianceApi'
 import type {DecisionStatus,IntegrityCheckResult,NavView,ToastMessage} from '../types/compliance'
 
 function useSession(){
@@ -9,6 +9,7 @@ function useSession(){
   const [activeTenderId,setActiveTenderId]=useState('')
   const [selectedBidderId,setSelectedBidderId]=useState('')
   const [selectedCheckCode,setSelectedCheckCode]=useState('')
+  const [freshEvaluationId,setFresh]=useState('')
   const [decisionModalBidderId,modal]=useState<string|null>(null)
   const [lastIntegrityResult,proof]=useState<IntegrityCheckResult|null>(null)
   const [toasts,notify]=useState<ToastMessage[]>([])
@@ -27,34 +28,32 @@ function useSession(){
     setWorkspace(next);proof(null)
     return next
   }
-  function openEvidence(id:string,key?:string){
-    setSelectedBidderId(id);setSelectedCheckCode(key??'')
+  // fresh: the evaluation has just been run, so its log prints line by line.
+  function openEvidence(id:string,key?:string,fresh=false){
+    const tender=bidders.find(b=>b.id===id)?.tender_id
+    if(tender)setActiveTenderId(tender)
+    setSelectedBidderId(id);setSelectedCheckCode(key??'');setFresh(fresh?id:'')
     setActiveView('evidence')
-  }
-  function openDecisionModal(id:string){
-    const b=bidders.find(item=>item.id===id)
-    if(b?.decision_status==='PENDING') modal(id)
-    else pushToast({kind:'info',title:'Decision already recorded',detail:'Run a new verification for another review.'})
   }
   async function commitDecision(id:string,status:DecisionStatus,reason:string){
     const outcome=({APPROVED:'APPROVE',REJECTED:'REJECT',CLARIFICATION:'CLARIFY'} as Record<string,string>)[status]
     await request('/evaluations/'+id+'/decision',{outcome,reason})
-    modal(null)
     await refreshWorkspace()
-    pushToast({kind:'success',title:'Officer decision recorded'})
   }
   async function runIntegrityVerification(){
     proof(null)
     try{
       const result=await request<{valid:boolean,count:number}>('/audit/verify')
-      proof({valid:result.valid,checkedCount:result.count,verifiedAt:new Date().toISOString(),brokenAtSequence:null})
+      // The server decides validity. The browser only works out which entry to mark.
+      const brokenAtSequence=result.valid?null:await locateBreak().catch(()=>null)
+      proof({valid:result.valid,checkedCount:result.count,verifiedAt:new Date().toISOString(),brokenAtSequence})
     }catch(e){pushToast({kind:'error',title:String(e)})}
   }
   return {workspace,refreshWorkspace,loading:false,tenders,bidders,audit,activeView,setActiveView,
     activeTenderId:activeTender?.id??'',setActiveTenderId,activeTender,activeTenderBidders,
     selectedBidder,setSelectedBidderId,selectedCheckCode,setSelectedCheckCode,
     openComparison:(id:string)=>{setActiveTenderId(id);setActiveView('comparison')},
-    openEvidence,openDecisionModal,decisionModalBidderId,closeDecisionModal:()=>modal(null),
+    openEvidence,freshEvaluationId,openDecisionModal:(id:string)=>modal(id),decisionModalBidderId,closeDecisionModal:()=>modal(null),
     commitDecision,runIntegrityVerification,lastIntegrityResult,toasts,dismissToast,pushToast,
     pendingReviewCount:bidders.filter(b=>b.decision_status==='PENDING').length}
 }

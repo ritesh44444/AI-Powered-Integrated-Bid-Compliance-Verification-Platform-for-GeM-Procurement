@@ -1,117 +1,77 @@
-import {ArrowRight, ArrowUpRight, Files, ClipboardCheck, ChartNoAxesCombined, ShieldAlert, FileText, ScanLine, Scale, Upload, CheckCheck, ChevronRight} from 'lucide-react'
 import {useWorkspace} from '../context/WorkspaceContext'
 import {formatShortDate} from '../utils/hash'
+import {summarizeChecks} from '../utils/scoring'
 import {RiskText} from './StatusText'
-import {Seal} from './Brand'
-import type {BidderSubmission} from '../types/compliance'
-
-const steps=[
-  {icon:FileText,title:'Upload a tender',text:'Check the extracted clauses and confirm the scoring rules.'},
-  {icon:ScanLine,title:'Verify bidder evidence',text:'Compare declarations against the tender and seven simulated registries.'},
-  {icon:Scale,title:'Record your decision',text:'Review flagged checks and sign with a reason in the audit trail.'},
-]
-
-function RiskChart({items}:{items:BidderSubmission[]}){
-  const groups=[
-    {name:'Low',color:'#16ac89',count:items.filter(x=>x.risk_level==='LOW').length},
-    {name:'Medium',color:'#f5ae43',count:items.filter(x=>x.risk_level==='MEDIUM').length},
-    {name:'High',color:'#ef6170',count:items.filter(x=>['HIGH','CRITICAL'].includes(x.risk_level)).length},
-  ]
-  const total=groups.reduce((sum,g)=>sum+g.count,0)
-  const gap=groups.filter(g=>g.count).length>1?1:0
-  return <section className="paper distribution">
-    <h2>Risk distribution</h2>
-    <div className="donut">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="50" stroke="#eff2f8"/>
-        {groups.map((g,i)=>g.count>0&&<circle key={g.name} cx="60" cy="60" r="50" stroke={g.color}
-          pathLength="100" strokeDasharray={Math.max(.1,100*g.count/total-gap)+' 100'}
-          strokeDashoffset={-100*groups.slice(0,i).reduce((sum,x)=>sum+x.count,0)/total}/>)}
-      </svg>
-      <div><b>{total}</b><small>{total===1?'Evaluation':'Evaluations'}</small></div>
-    </div>
-    {groups.map(g=><div key={g.name} className="legend"><i style={{background:g.color}}/>{g.name} risk
-      <b>{g.count}</b><span>{total?Math.round(g.count*100/total)+'%':'—'}</span></div>)}
-  </section>
-}
+import {PageHeader} from './Brand'
 
 export function DashboardView(){
   const {tenders,bidders,audit,setActiveView,setActiveTenderId,openComparison,openEvidence,openDecisionModal}=useWorkspace()
   const queue=bidders.filter(b=>b.decision_status==='PENDING').sort((a,b)=>a.compliance_score-b.compliance_score)
   const scored=bidders.filter(b=>b.compliance_score!=null)
   const average=scored.length?Math.round(scored.reduce((sum,b)=>sum+b.compliance_score,0)/scored.length)+'%':'—'
-  const metrics=[
-    {icon:Files,label:'Tenders',value:tenders.length,tone:'blue',note:tenders.filter(t=>t.confirmed).length+' confirmed'},
-    {icon:ChartNoAxesCombined,label:'Average score',value:average,tone:'green',note:scored.length===1?'1 evaluation':scored.length+' evaluations'},
-    {icon:ClipboardCheck,label:'Pending review',value:queue.length,tone:'gold',note:'Unsigned'},
-    {icon:ShieldAlert,label:'High risk',value:bidders.filter(b=>['HIGH','CRITICAL'].includes(b.risk_level)).length,tone:'red',note:'Flagged for review'},
+  const figures=[
+    ['Tenders',tenders.length],['Evaluations',bidders.length],['Average score',average],
+    ['Pending decisions',queue.length],['High risk',bidders.filter(b=>['HIGH','CRITICAL'].includes(b.risk_level)).length],
+    ['Ledger entries',audit.length],
   ]
   const checks=bidders.flatMap(b=>b.checks).filter(c=>c.status!=='NOT_APPLICABLE')
   const labels=[...new Set(checks.map(c=>c.label))]
-  return <div className="overview">
-    <div className="title-line">
-      <div><h1>Bid compliance</h1>
-      <p>{tenders.length?'Review tender activity, bidder risk and outstanding decisions.':'Start your first evaluation with a fictional tender PDF.'}</p></div>
-      {!!audit.length&&<button className="text-link" onClick={()=>setActiveView('audit')}>{audit.length} audit events <ArrowUpRight size={15}/></button>}
-    </div>
-    {!tenders.length?<div className="onboard">
-      <section className="intro">
-        <div><small>Officer workspace</small><h2>Start a bid review</h2>
-        <p>Upload your tender to extract requirements, set weights and check bidder documents.</p>
-        <button className="action" onClick={()=>setActiveView('upload')}><Upload size={17}/>Upload tender</button></div>
-        <Seal/>
+  return <div className="space-y-5">
+    <PageHeader hi="कार्य पंजी" en="Case Register" note="Tenders on file, evaluations awaiting a decision and check outcomes.">
+      <button className="action" onClick={()=>setActiveView('upload')}>{tenders.length?'Add documents':'Open first tender'}</button>
+    </PageHeader>
+    {!tenders.length?<section className="sheet p-5">
+      <h2 className="text-base">No tenders on file</h2>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+        <li>Upload a tender PDF and confirm the requirements it contains.</li>
+        <li>Upload bidder documents and run verification against seven simulated registries.</li>
+        <li>Review each finding, then seal a decision with your remarks.</li>
+      </ol>
+    </section>:<>
+      <dl className="sheet grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        {figures.map(([label,value])=><div key={label} className="border-rule px-3 py-2 not-last:border-r">
+          <dt className="text-xs text-muted">{label}</dt><dd className="font-mono text-lg font-semibold">{value}</dd>
+        </div>)}
+      </dl>
+      <section className="sheet">
+        <div className="sheet-title"><h2>Awaiting decision</h2><button className="link text-xs" onClick={()=>setActiveView('approvals')}>All decisions</button></div>
+        {!queue.length?<p className="p-3 text-[13px] text-muted">{bidders.length?'Every evaluation has a decision.':'No bidder has been verified yet.'}</p>:
+        <div className="overflow-x-auto"><table className="register">
+          <thead><tr><th>Bidder</th><th className="text-right">Score</th><th>Risk</th><th>Open findings</th><th/></tr></thead>
+          <tbody>{queue.map(b=>{
+            const flagged=b.checks.filter(c=>['FAIL','MISSING','UNKNOWN'].includes(c.status))
+            return <tr key={b.id}>
+              <td><button className="link text-left font-medium" onClick={()=>openEvidence(b.id,flagged[0]?.check)}>{b.company_name}</button></td>
+              <td className="text-right font-mono">{b.compliance_score??'—'}</td>
+              <td><RiskText level={b.risk_level}/></td>
+              <td>{flagged.map(c=>c.label+' '+c.status.toLowerCase()).join(', ')||(b.risk_level==='N/A'?'No applicable checks':'None')}</td>
+              <td className="text-right"><button className="outline-action" onClick={()=>openDecisionModal(b.id)}>Decide</button></td>
+            </tr>})}</tbody>
+        </table></div>}
       </section>
-      <h2>How it works</h2>
-      <div className="steps">{steps.map(({icon:Icon,title,text},i)=><article key={title} className="paper">
-        <div><i className={'square '+['blue','green','gold'][i]}><Icon size={21}/></i><small>0{i+1}</small></div>
-        <h3>{title}</h3><p>{text}</p>
-      </article>)}</div>
-    </div>:<>
-      <section className="metrics">{metrics.map(({icon:Icon,label,value,tone,note})=>
-        <article key={label} className="paper"><div><i className={'square '+tone}><Icon size={19}/></i>{label}</div>
-          <strong>{value}</strong> <small>{note}</small>
-        </article>)}</section>
-      <div className="dashboard-grid">
-        <div className="dashboard-left">
-          <section className="paper">
-            <div className="section-title"><h2>Review queue <sup>{queue.length}</sup></h2>
-              <button className="text-link" onClick={()=>setActiveView('approvals')}>Approvals <ArrowRight size={15}/></button></div>
-            {!queue.length&&<div className="all-clear"><CheckCheck size={23}/>{bidders.length?'All evaluations reviewed':'Upload bidder documents to begin verification.'}</div>}
-            {queue.map(b=>{
-              const flagged=b.checks.filter(c=>['FAIL','MISSING','UNKNOWN'].includes(c.status))
-              const first=flagged[0]
-              return <div className="review-line" key={b.id}>
-                <button className="bid-name" onClick={()=>openEvidence(b.id,first?.check)} title="Inspect evidence">
-                  <span>{b.company_name}</span>
-                  <small>{first?first.label+' · '+first.status.toLowerCase()+(flagged.length>1?' +'+(flagged.length-1):''):b.risk_level==='N/A'?'No applicable checks':'All applicable checks passed'}</small>
-                </button>
-                <RiskText level={b.risk_level}/>
-                <div className="score">{b.compliance_score==null?'—':b.compliance_score+'%'}<small>{b.provisional?'Provisional':'Score'}</small></div>
-                <button className="outline-action" onClick={()=>openDecisionModal(b.id)}>Review <ChevronRight size={14}/></button>
-              </div>
-            })}
-          </section>
-          <section className="paper">
-            <div className="section-title"><h2>Tenders</h2><button className="text-link" onClick={()=>setActiveView('upload')}>Upload <Upload size={15}/></button></div>
-            {tenders.map(t=><button key={t.id} className="tender-line" onClick={()=>{setActiveTenderId(t.id);t.confirmed?openComparison(t.id):setActiveView('upload')}}>
-              <FileText size={19}/><div><strong>{t.title}</strong><small>{t.gem_bid_id} · {formatShortDate(t.closing_date)} · {t.confirmed?t.rules.length+' rules':'Draft'}</small></div>
-              <span>{bidders.filter(b=>b.tender_id===t.id).length} evaluated</span><ChevronRight size={16}/>
-            </button>)}
-          </section>
-        </div>
-        <RiskChart items={bidders}/>
-      </div>
-      {!!labels.length&&<section className="paper">
-        <div className="section-title"><h2>Check outcomes</h2><small>Pass rate by requirement</small></div>
-        <div className="outcomes">{labels.map(label=>{
-          const group=checks.filter(c=>c.label===label)
-          const passed=group.filter(c=>c.status==='PASS').length
-          return <div key={label}><div>{label}<span>{passed} / {group.length} passed</span></div>
-            <div className="track">{['PASS','FAIL','MISSING','UNKNOWN'].map(status=>{
-              const count=group.filter(c=>c.status===status).length
-              return <i key={status} data-status={status} title={count+' '+status.toLowerCase()} style={{width:100*count/group.length+'%'}}/>
-            })}</div></div>
-        })}</div>
+      <section className="sheet">
+        <div className="sheet-title"><h2>Tenders</h2></div>
+        <div className="overflow-x-auto"><table className="register">
+          <thead><tr><th>File no.</th><th>Title</th><th>Evaluation date</th><th>Requirements</th><th className="text-right">Evaluations</th></tr></thead>
+          <tbody>{tenders.map(t=><tr key={t.id}>
+            <td className="font-mono whitespace-nowrap">{t.gem_bid_id}</td>
+            <td><button className="link text-left font-medium" onClick={()=>{setActiveTenderId(t.id);t.confirmed?openComparison(t.id):setActiveView('upload')}}>{t.title}</button></td>
+            <td className="font-mono whitespace-nowrap">{formatShortDate(t.closing_date)}</td>
+            <td>{t.confirmed?t.rules.length+' confirmed':'Awaiting confirmation'}</td>
+            <td className="text-right font-mono">{bidders.filter(b=>b.tender_id===t.id).length}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>
+      {!!labels.length&&<section className="sheet">
+        <div className="sheet-title"><h2>Outcomes by requirement</h2></div>
+        <div className="overflow-x-auto"><table className="register">
+          <thead><tr><th>Requirement</th>{['Pass','Fail','Missing','Unverified'].map(h=><th key={h} className="text-right">{h}</th>)}</tr></thead>
+          <tbody>{labels.map(label=>{
+            const s=summarizeChecks(checks.filter(c=>c.label===label))
+            return <tr key={label}><td>{label}</td>{[[s.pass,'text-seal'],[s.fail,'text-stamp'],[s.missing,'text-ochre-ink'],[s.unknown,'']].map(([n,tone],i)=>
+              <td key={i} className={'text-right font-mono '+(n?tone+' font-semibold':'text-muted')}>{n}</td>)}</tr>
+          })}</tbody>
+        </table></div>
       </section>}
     </>}
   </div>
