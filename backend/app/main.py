@@ -13,8 +13,14 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from . import db
-from .services.parser import parse_bid, parse_tender
-from .services.rules import evaluate
+from .services.compliance import evaluate
+
+try:
+    from .services import parser
+except ImportError as exc:
+    if exc.name != "app.services":
+        raise
+    parser = None
 from .services.scoring import summarize
 
 
@@ -108,9 +114,11 @@ def upload(key, file, actor, kind):
     raw = file.file.read(5_242_881)
     if len(raw) > 5_242_880 or not raw.startswith(b"%PDF"):
         raise HTTPException(422, "Expected a PDF up to 5 MiB")
-    parser = parse_tender if kind == "tender" else parse_bid
+    if parser is None:
+        raise HTTPException(503, "Document parser is not installed")
+    parse = parser.parse_tender if kind == "tender" else parser.parse_bid
     try:
-        result = parser(raw, uid())
+        result = parse(raw, uid())
     except (ValueError, RuntimeError, OSError) as error:
         raise HTTPException(422, "Cannot parse PDF. Use 1–12 unlocked pages.") from error
     with tx() as c:
@@ -201,7 +209,9 @@ def evaluation(key: str, actor: Actor):
 @app.post("/api/evaluations/{key}/decision")
 def decision(key: str, data: Decision, actor: Actor):
     with tx() as c:
-        latest(c, key, "evaluation")
+        snapshot = latest(c, key, "evaluation")
+        if snapshot["score"] is None:
+            raise HTTPException(409, "Confirm at least one applicable rule before signing")
         if db.history(c, key, "decision"):
             raise HTTPException(409, "Already signed. Run a new verification.")
         item = db.append(c, key, actor, "decision", dict(id=uid(), **data.model_dump()))
@@ -213,7 +223,8 @@ def audit(key: str, actor: Actor):
     with tx() as c:
         attempt = latest(c, key, "attempt")
         records = db.history(c, key)
-        limit = records[-1]["sequence"]
+        limit = next((row["sequence"] for row in records if row["action"] == "evaluation"),
+                     records[-1]["sequence"])
         for subject in attempt.values():
             records.extend(row for row in db.history(c, subject) if row["sequence"] <= limit)
         return dict(events=sorted(records, key=lambda row: row["sequence"]))
@@ -226,5 +237,5 @@ def integrity(actor: Actor):
 
 
 dist = Path(__file__).resolve().parents[2] / "frontend/dist"
-if dist.is_dir():
+if os.getenv("SERVE_UI") == "1" and dist.is_dir():
     app.mount("/", StaticFiles(directory=dist, html=True))
