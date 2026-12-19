@@ -44,7 +44,7 @@ export function UploadView(){
   const step=creating?0:review?1:packets.length?3:2
   return <fieldset disabled={busy} className="intake min-w-0 text-sm">
     <h1 className="font-display text-2xl font-bold">Upload tender and bids</h1>
-    <p>Fictional PDFs only · 5 MiB and 12 pages per file · All registry checks are simulated.</p>
+    <p>Fictional PDFs only · 5 MiB and 20 pages per file · All registry checks are simulated.</p>
     <ol className="progress-steps">{['Tender','Requirements','Bidder','Verification'].map((label,i)=>
       <li key={label} data-state={step===i?'here':step>i?'done':'next'} aria-current={step===i?'step':undefined}>
         <i>{step>i?<Check size={15}/>:i+1}</i>{label}
@@ -75,12 +75,12 @@ export function UploadView(){
       {!rules.length&&<p>No supported rules. Start a new tender with a readable PDF.</p>}
       {rules.map((rule,i)=><div key={rule.id} className="flex flex-wrap gap-4 items-center border-t border-slate-200 pt-3">
         <label><input type="checkbox" checked={rule.applicable} onChange={()=>update(i,{applicable:!rule.applicable})}/> Apply</label>
-        <div className="flex-1 min-w-48"><b>{rule.label}</b><p className="text-xs text-slate-600">p.{rule.source_page} · {rule.source_snippet}</p></div>
-        {rule.id==='LOCAL_CONTENT'&&<label>Minimum % <input className="border w-20 rounded p-1" type="number" value={rule.expected_value} onChange={e=>update(i,{expected_value:e.target.valueAsNumber})}/></label>}
+        <div className="flex-1 min-w-48"><b>{rule.label}</b><p className="text-xs text-slate-600">{rule.source_page ? 'p.'+rule.source_page+' · '+rule.source_snippet : 'No matching clause'}</p></div>
+        {rule.id==='LOCAL_CONTENT'&&<label>Minimum % <input className="border w-20 rounded p-1" type="number" placeholder="Set %" value={typeof rule.expected_value==='number'?rule.expected_value:''} onChange={e=>update(i,{expected_value:e.target.value?e.target.valueAsNumber:"UNSET"})}/></label>}
         <label>Weight <input className="border w-16 rounded p-1" type="number" value={rule.weight} onChange={e=>update(i,{weight:e.target.valueAsNumber})}/></label>
         <label><input type="checkbox" checked={rule.critical} onChange={()=>update(i,{critical:!rule.critical})}/> Critical</label>
       </div>)}
-      <button className={button} disabled={!rules.some(r=>r.applicable)} onClick={()=>run(async()=>{
+      <button className={button} disabled={!rules.some(r=>r.applicable)||rules.some(r=>r.applicable&&r.id==="LOCAL_CONTENT"&&typeof r.expected_value!=="number")} onClick={()=>run(async()=>{
         await request('/tenders/'+activeTender.id+'/rules',{rules},'PUT')
         await refreshWorkspace();setReview(false)
       })}>Confirm rules</button>

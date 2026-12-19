@@ -35,12 +35,12 @@ Open http://127.0.0.1:8000 and enter the generated password privately. The UI us
 | [B](demo/bid-B.pdf) | Demo River Office | 60 | 95% | High |
 | [C](demo/bid-C.pdf) | Demo Sun Systems | 90 | 90% | Medium |
 
-For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside bid A before verification. [scan.pdf](demo/scan.pdf) tests OCR. All demo documents come from [generate.py](demo/generate.py).
+For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside bid A before verification. [scan.pdf](demo/scan.pdf) tests OCR. The [document module](backend/app/services/README_parser.md) includes three additional multi-file cases, a scanned sample and regeneration instructions.
 
 ## Interpretation and limits
 
 Score is passing weight divided by applicable weight, multiplied by 100. Coverage counts both passes and failures. Missing and unavailable evidence earn no credit. Unresolved critical checks make the score provisional. Risk follows [plan section 5](plan.md). The UI reads persisted server evaluations and never substitutes local scores if the API fails.
 
-The integrated parser uses English keyword and pattern matching with PyMuPDF and Tesseract. Confidence is heuristic. The shared simulated registry adapter uses fictional records. DigiLocker checks a reference and company only. The audit chain is tamper-evident against ordinary modifications. A database administrator could rewrite it. The workspace reads the full event history and uses a single demo officer, suitable for small demos.
+The integrated parser uses English TF-IDF clause matching, keyword boosts and pattern matching with PyMuPDF and Tesseract. Confidence is heuristic. The shared simulated registry adapter uses fictional records. DigiLocker checks a reference and company only. The audit chain is tamper-evident against ordinary modifications. A database administrator could rewrite it. The workspace reads the full event history and uses a single demo officer, suitable for small demos.
 
-OpenAI Codex assisted with implementation, integration, tests and documentation. Libraries include React, TypeScript, Vite, Tailwind CSS, Lucide, FastAPI, Uvicorn, SQLAlchemy, Pydantic, psycopg, PyMuPDF, Pillow, pytesseract, pytest and HTTPX.
+Claude Code assisted with the document module. OpenAI Codex assisted with implementation, integration, tests and documentation. Libraries include React, TypeScript, Vite, Tailwind CSS, Lucide, FastAPI, Uvicorn, SQLAlchemy, Pydantic, psycopg, PyMuPDF, Pillow, pytesseract, scikit-learn, ReportLab, pytest and HTTPX.

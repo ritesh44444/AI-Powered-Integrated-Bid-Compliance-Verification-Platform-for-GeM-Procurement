@@ -34,8 +34,8 @@ REQUIREMENTS = {
     "EPFO": ("EPFO registration", 10, False, "active_and_name_matches", "active"),
     "ESIC": ("ESIC registration", 10, False, "active_and_name_matches", "active"),
     "DIGILOCKER": ("DigiLocker document", 10, False, "active_and_name_matches", "active"),
-    # 100 is a deliberately strict placeholder, replaced by the threshold in the tender.
-    "LOCAL_CONTENT": ("Local content percentage", 15, True, ">=", 100),
+    # An officer must supply any missing threshold before applying this requirement.
+    "LOCAL_CONTENT": ("Local content percentage", 15, True, ">=", "UNSET"),
     "OEM": ("OEM authorization", 5, False, ">=", "evaluation_date"),
 }
 SEEDS = {
@@ -230,7 +230,7 @@ def parse_tender(pdf: bytes, document_id: str) -> dict:
                 if len(set(values)) > 1:
                     warnings.append(f"LOCAL_CONTENT: several thresholds {values}, used {expected}. Please confirm")
             else:
-                warnings.append(f"LOCAL_CONTENT: no clear threshold, {expected} is a placeholder. Set it before confirming")
+                warnings.append(f"LOCAL_CONTENT: no clear threshold. Enter a percentage before confirming")
         # Long clauses: centre the snippet on the wording that matters.
         start = max(0, at - 60) if len(text) > 300 else 0
         rules.append(dict(id=key, label=label, weight=weight, critical=critical, applicable=applicable,

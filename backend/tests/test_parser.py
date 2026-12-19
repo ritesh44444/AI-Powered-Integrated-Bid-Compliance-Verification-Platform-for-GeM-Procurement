@@ -160,6 +160,7 @@ def test_partial_tender():
     assert rules["OEM"]["source_page"] is None and any(w.startswith("OEM: no matching") for w in warnings)
     assert any("EPFO: clause says it is not required" in w for w in warnings)
     assert any("no clear threshold" in w for w in warnings)
+    assert rules["LOCAL_CONTENT"]["expected_value"] == "UNSET"
 
 
 @pytest.mark.parametrize("text,applicable,warned", [

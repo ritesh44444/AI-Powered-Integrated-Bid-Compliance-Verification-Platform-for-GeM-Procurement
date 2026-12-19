@@ -36,7 +36,7 @@ Unreadable input produces warnings, not exceptions. Types are in `API.md` and `a
 3. Tender text is split into clauses. Each is compared with a short seed description per requirement using TF-IDF cosine similarity, plus boosts for keywords and obligation wording. Regex reads the local-content threshold.
 4. Bid values come from label-aware regex. No language model or trained classifier is used.
 
-Tender rules use the weights in `plan.md` section 4. A requirement with no matching clause, or one described as not required or optional, is returned with `applicable=false` and a warning. If local content is mentioned without a clear threshold, `expected_value` is 100 as a strict placeholder and a warning asks the officer to set it. An unreadable tender returns no rules. The officer must confirm all rules.
+Tender rules use the weights in `plan.md` section 4. A requirement with no matching clause, or one described as not required or optional, is returned with `applicable=false` and a warning. If local content is mentioned without a clear threshold, `expected_value` is UNSET until the officer enters a percentage or excludes the rule and a warning asks the officer to set it. An unreadable tender returns no rules. The officer must confirm all rules.
 
 ## Simulated registry
 

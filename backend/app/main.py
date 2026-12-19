@@ -158,11 +158,13 @@ def confirm(key: str, data: Confirmation, actor: Actor):
             rule = original.copy()
             for field in ["applicable", "critical", "weight"]:
                 rule[field] = submitted.get(field)
-            if rule["id"] == "LOCAL_CONTENT":
+            if rule["id"] == "LOCAL_CONTENT" and rule["applicable"]:
                 value = submitted.get("expected_value")
                 if type(value) not in (int, float) or not 0 <= value <= 100:
                     raise HTTPException(422, "Invalid percentage")
                 rule["expected_value"] = value
+            if rule["id"] == "LOCAL_CONTENT" and not rule["applicable"]:
+                submitted["expected_value"] = rule["expected_value"]
             if rule != submitted:
                 raise HTTPException(422, "Check rule source and weights (1–100)")
             rules.append(rule)

@@ -2,6 +2,8 @@
 !backend/
 !backend/app/
 !backend/app/**/*.py
+!backend/app/fixtures/
+!backend/app/fixtures/registry.json
 !backend/requirements.txt
 !frontend/
 !frontend/src/
