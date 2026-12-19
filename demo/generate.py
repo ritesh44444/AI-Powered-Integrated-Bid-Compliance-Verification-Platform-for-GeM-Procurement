@@ -27,6 +27,7 @@ for letter, name, percent in [("A","Demo Cedar Devices",65),("B","Demo River Off
                                ("C","Demo Sun Systems",70)]:
     rows = ["Company: " + name] + [
         f"{key}: DEMO-{key}-{letter}" for key in ("GSTN","PAN","UDYAM","EPFO","ESIC","DIGILOCKER")]
+    rows.append(f"Debarment clearance ref: DEMO-DEBAR-{letter}")
     rows.append(f"Local content: {percent}%")
     if letter != "B":
         rows.append("OEM authorization valid until 2030-12-31")

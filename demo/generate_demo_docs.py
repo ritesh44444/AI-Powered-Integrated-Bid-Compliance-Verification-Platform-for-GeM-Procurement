@@ -51,11 +51,13 @@ def write(name, pages):
     pdf.save()
 
 
-def cover(company, r):
+def cover(company, r, *, debarment_ref=None):
+    credentials = [f"{label}: {r[key]}" for key, label in REF_LABELS]
+    if debarment_ref:
+        credentials.append(f"Debarment clearance ref: {debarment_ref}")
     return ("Bid Cover Letter - Tender T-001",
             [f"Bidder Name: {company}", "Subject: Supply of office equipment.",
-             "We submit our bid with the following fictional references."]
-            + [f"{label}: {r[key]}" for key, label in REF_LABELS])
+             "We submit our bid with the following fictional references."] + credentials)
 
 
 def gst(company, r):
@@ -127,8 +129,10 @@ def main():
     for letter, company, percent, expiry in [("A", "Demo Cedar Devices", 65, "2027-03-31"),
                                              ("B", "Demo River Office", 35, None),
                                              ("C", "Demo Sun Systems", 55, "2027-03-31")]:
-        r = refs(f"{letter}100")
-        write(f"bid-{letter}.pdf", [cover(company, r), gst(company, r), udyam(company, r), local(company, percent)]
+        code = f"{letter}100"
+        r = refs(code)
+        write(f"bid-{letter}.pdf", [cover(company, r, debarment_ref=f"DEMO-DEBAR-{code}"),
+                                    gst(company, r), udyam(company, r), local(company, percent)]
               + ([oem(company, expiry)] if expiry else []))
     write("conflict-A.pdf", [local("Demo Cedar Devices", 34)])
     scanned("bidder_a/gst_certificate.pdf", "scanned_sample.pdf")

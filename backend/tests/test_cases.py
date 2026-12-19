@@ -54,6 +54,28 @@ def test_bid(folder, company, files, expected, problems):
     assert (result["score"], result["coverage"], result["risk"]) == expected
 
 
+@pytest.mark.parametrize("letter,company,score,risk", [
+    ("A", "Demo Cedar Devices", 100, "LOW"),
+    ("B", "Demo River Office", 63.64, "HIGH"),
+    ("C", "Demo Sun Systems", 90.91, "MEDIUM"),
+])
+def test_office_bids_can_be_checked_for_debarment(letter, company, score, risk):
+    demo = CASES.parent
+    tender = parser.parse_tender((demo / "tender.pdf").read_bytes(), "t")
+    rules = tender["rules"]
+    # Match the officer's explicit choice to apply the debarment rule.
+    next(rule for rule in rules if rule["id"] == "DEBARMENT")["applicable"] = True
+    bid = parser.parse_bid((demo / f"bid-{letter}.pdf").read_bytes(), "b")
+
+    checks = evaluate(company, "2026-12-19", rules, bid["facts"])
+
+    debarment = next(check for check in checks if check["rule"]["id"] == "DEBARMENT")
+    assert debarment["status"] == "PASS"
+    assert debarment["registry"]["verified_fields"]["company"] == company
+    summary = summarize(checks)
+    assert (summary["score"], summary["risk"]) == (score, risk)
+
+
 @pytest.mark.parametrize("text,key", [
     ("If the bidder is an MSE OEM of the offered products, the turnover criteria would be relaxed.", "OEM"),
     ("Provident Fund (INR per day): 81.82", "EPFO"),
