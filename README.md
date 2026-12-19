@@ -1,6 +1,63 @@
 # e-Anupalan (ई-अनुपालन) · CH-09
 
-A single FastAPI service serves a React officer workspace. All six government registries are simulated. Use fictional PDFs and DEMO- references only. Officers confirm tender rules and personally sign a decision with reasons. This is a hackathon prototype with no legal authority.
+**An AI-assisted bid compliance workspace for India's Government e-Marketplace (GeM) procurement.**
+
+e-Anupalan helps procurement officers review technical bids when tender clauses, bidder declarations, and registry results are spread across documents. It extracts the requirements from the tender, checks uploaded bids against the rules the officer confirms, and shows the evidence behind each finding. The officer records the final decision and justification.
+
+Built for hackathon challenge **CH-09**. The prototype uses simulated government registries and fictional bidder records.
+
+[Features](#features) · [Architecture](#architecture) · [Why e-Anupalan](#why-e-anupalan) · [Tech stack](#tech-stack) · [Run locally](#run-locally) · [Demo](#five-minute-demo) · [Deploy](backend/README.md#deploy-to-render)
+
+## Features
+
+- **Tender requirements and PDF evidence.** Extracts clauses from digital and scanned PDFs. Officers choose which requirements apply and can confirm weights, critical checks, and thresholds such as minimum local content.
+- **Bid verification.** Simulates GSTN, Udyam/MSME, PAN/MCA21, EPFO, ESIC, DigiLocker, and debarment checks. Evaluates local-content declarations and OEM authorization where required. Flags conflicting values, missing evidence, and verification failures separately.
+- **Explainable review queue.** Shows Pass, Needs review, or Risky alongside a weighted compliance score, coverage, and risk. Each finding links to its evidence and the applicable tender clause when available. Officers can search by bidder, GSTIN, or tender and filter to pending decisions.
+- **Tender IDs and bid revisions.** Gives each tender a stable ID and checks for duplicate uploads. A verified revision becomes current while previous evaluations and decisions remain available.
+- **Officer sign-off and audit verification.** Named officer accounts can qualify, disqualify, or request clarification with a mandatory reason. The hash-linked audit journal records automated checks and officer decisions and can be verified in the portal.
+- **Read-only AI assistant.** Gemini streams answers about the current case, scores, uploaded document text, and audit history, with links to the records it consulted. Verification and scoring work independently of the assistant.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Officer["Procurement officer"] --> Workspace["React workspace"]
+    Workspace --> API["FastAPI"]
+    subgraph Service["Single Docker web service"]
+        API --> Parser["PDF extraction and OCR"]
+        API --> Engine["Rules and weighted scoring"]
+        Engine --> Registries["Simulated registry adapters"]
+        API --> Assistant["Read-only case assistant"]
+    end
+    API --> Database["PostgreSQL or local SQLite"]
+    Assistant --> Database
+    Assistant --> Gemini["Gemini API, optional"]
+```
+
+FastAPI serves the React build and the authenticated API from one container. The backend stores account records, extracted page text, and a hash-linked audit journal. The parser proposes clauses and extracts bidder facts. The verification engine applies officer-confirmed rules and saves an evaluation snapshot. The assistant reads these records through server-side lookups, while officer actions go through the normal sign-off API.
+
+## Why e-Anupalan
+
+The clearest example is **Demo River Office**. Open its local-content finding to see the **35%** bidder declaration against the tender's **50%** minimum. The same review records a GSTN ownership mismatch and a missing OEM authorization. An officer can inspect the evidence, request clarification, and later compare a revised bid with the original evaluation.
+
+| Related approach | What e-Anupalan adds for this workflow |
+|---|---|
+| Manual PDF and spreadsheet review | Extracted clauses, weighted results, and officer remarks sit in the same case, so a reviewer can trace a finding back to its source. |
+| Business verification APIs such as [Surepass](https://surepass.io/business-verification/) | Registry responses are one input to tender-specific evaluation, alongside the actual bid PDFs, local content, OEM requirements, and officer judgment. |
+| Enterprise supplier management such as [SAP Ariba](https://help.sap.com/docs/strategic-sourcing/supplier-management-setup-and-administration/what-is-supplier-management-in-sap-ariba-supplier-management-solutions) | The prototype concentrates on evidence review for a single GeM technical bid, including version history and an auditable officer decision. |
+
+These comparisons describe the workflow. Comparative speed and accuracy have yet to be benchmarked.
+
+## Tech stack
+
+| Layer | Technologies | Why we chose them |
+|---|---|---|
+| Officer workspace | React, TypeScript, Vite, Tailwind CSS | React and TypeScript support reusable review components and typed data. Vite simplifies local development and builds, and Tailwind keeps styling consistent. |
+| Backend API | Python, FastAPI, Pydantic | Python brings the document and analysis libraries into one runtime. FastAPI and Pydantic validate uploads, rules, and evaluation responses. |
+| Document extraction | PyMuPDF, Tesseract, scikit-learn | PyMuPDF reads selectable text and renders scanned pages. Tesseract handles English OCR. TF-IDF and keyword matching suggest tender clauses for officer review. |
+| Verification and audit | SQLAlchemy, PostgreSQL, SQLite, SHA-256 | SQLAlchemy supports a file-based local setup and a shared PostgreSQL deployment. Transactions coordinate audit writes, and linked hashes allow the journal's integrity to be checked. |
+| AI assistant | Gemini with read-only lookups | The assistant can answer natural-language questions from stored evidence while the rule engine keeps scoring reproducible. |
+| Packaging and tests | Docker, Render, pytest, HTTPX | Docker packages the frontend, API, and OCR runtime together. The Render Blueprint configures hosting, and the tests cover extraction, API workflows, verification, and audit integrity. |
 
 ## Run locally
 
