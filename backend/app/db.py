@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from sqlalchemy import (Column, Integer, JSON, MetaData, String, Table, create_engine,
+from sqlalchemy import (Column, Integer, JSON, MetaData, String, Table, Text, create_engine,
                         insert, select, text, update)
 
 schema = MetaData()
@@ -19,6 +19,12 @@ events = Table("audit_events", schema,
     Column("event_hash", String, nullable=False))
 head = Table("audit_head", schema, Column("id", Integer, primary_key=True),
              Column("number", Integer), Column("digest", String))
+# Page text for the assistant's document search. Kept out of the journal, which the browser loads whole.
+document_pages = Table("document_pages", schema,
+    Column("document_id", String, primary_key=True),
+    Column("page", Integer, primary_key=True, autoincrement=False),
+    Column("method", String, nullable=False),
+    Column("text", Text, nullable=False))
 ZERO = "0" * 64
 
 
@@ -68,6 +74,14 @@ def append(c, subject, actor, action, payload):
     c.execute(insert(events).values(**row))
     c.execute(update(head).where(head.c.id == 1).values(number=row["sequence"], digest=row["event_hash"]))
     return row
+
+
+def save_pages(c, document_id, pages):
+    """pages: (number, text, method). PostgreSQL rejects NUL characters, which some PDFs contain."""
+    rows = [dict(document_id=document_id, page=number, method=method, text=content.replace("\0", "")[:20_000])
+            for number, content, method in pages]
+    if rows:
+        c.execute(insert(document_pages), rows)
 
 
 def history(c, subject, action=None):

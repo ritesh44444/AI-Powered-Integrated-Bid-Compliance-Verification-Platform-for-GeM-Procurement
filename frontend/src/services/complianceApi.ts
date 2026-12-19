@@ -20,6 +20,25 @@ export async function request<T>(path: string, body?: unknown, method=body===und
   return data
 }
 
+/** POSTs and hands over each JSON line as it arrives. */
+export async function stream(path:string, body:unknown, signal:AbortSignal, onEvent:(event:Record<string,unknown>)=>void){
+  const lost=()=>{throw Error('The connection was lost. Check it and try again.')}
+  const response=await fetch('/api'+path,{method:'POST',signal,body:JSON.stringify(body),
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token}}).catch(lost)
+  if(response.status===401)window.location.reload()
+  if(!response.ok||!response.body)throw Error(`The server could not answer (${response.status}). Try again.`)
+  const reader=response.body.getReader(),decoder=new TextDecoder()
+  let rest=''
+  for(;;){
+    const {done,value}=await reader.read().catch(lost)
+    rest+=decoder.decode(value,{stream:!done})
+    const lines=rest.split('\n')
+    rest=lines.pop()!
+    for(const line of lines)if(line)onEvent(JSON.parse(line))
+    if(done)return
+  }
+}
+
 export async function login(password:string){
   token=(await request<{access_token:string}>('/auth/login',{username:'officer',password})).access_token
 }

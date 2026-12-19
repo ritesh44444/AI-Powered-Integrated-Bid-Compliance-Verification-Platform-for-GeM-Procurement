@@ -25,7 +25,7 @@ Open http://127.0.0.1:8000 and enter the generated password privately. The UI us
 ## Five-minute demo
 
 1. Choose Upload. Use [tender.pdf](demo/tender.pdf) and evaluation date 2026-12-19. Inspect the extracted rules and confirm the 50% minimum.
-2. Use the exact company names below. Extract evidence, run verification and inspect a check. Choose Upload again to add another bidder to the same tender.
+2. Enter any company name: it is only a label, and registry records are compared with the name inside the documents. Extract evidence, run verification and inspect a check. Choose Upload again to add another bidder to the same tender.
 3. Open Bidder Comparison. Inspect the GSTN mismatch, 35% declaration and missing OEM authorization for Demo River Office. The unavailable EPFO response for Demo Sun Systems is unknown.
 4. Record a decision with a reason. In Audit Trail verify the chain. Reload and sign back in to check persistence. Rerunning preserves the old evaluation and decision.
 
@@ -36,6 +36,12 @@ Open http://127.0.0.1:8000 and enter the generated password privately. The UI us
 | [C](demo/bid-C.pdf) | Demo Sun Systems | 90 | 90% | Medium |
 
 For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside bid A before verification. [scan.pdf](demo/scan.pdf) tests OCR. [demo/cases](demo/cases/README.md) has four more fictional tenders with expected results. The [document module](backend/app/services/README_parser.md) includes three additional multi-file cases, a scanned sample and regeneration instructions.
+
+## AI assistant
+
+The round button at the bottom right opens a chat. It answers about the record on screen: the open tender, or the open bidder and selected check. The register, decision and ledger screens cover every case. Set GEMINI_API_KEY on the server, or put it in backend/.env (ignored by Git), to turn it on. Everything else works without it. GEMINI_MODEL changes the model from gemini-helium.
+
+Gemini can look up tenders, bidders, saved document text and the ledger through five read-only functions in [assistant.py](backend/app/services/assistant.py). It cannot change a rule, score or decision, and questions are not recorded in the ledger. Case data needed for an answer is sent to Google, whose free tier may use it to improve its products, so keep to fictional bids and public tenders. Document text is saved at upload, so files uploaded before this feature cannot be searched.
 
 ## Interpretation and limits
 

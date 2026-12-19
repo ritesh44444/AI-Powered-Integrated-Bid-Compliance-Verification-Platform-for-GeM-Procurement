@@ -5,6 +5,7 @@
 
 import {useEffect} from 'react'
 import {ApprovalsView} from './components/ApprovalsView'
+import {Assistant} from './components/Assistant'
 import {AuditTimelineView} from './components/AuditTimelineView'
 import {CaseTrail,KeyHints} from './components/CaseTrail'
 import {ComparisonView} from './components/ComparisonView'
@@ -25,8 +26,9 @@ function WorkspaceShell(){
   const View=VIEWS[activeView]
   return <div className="flex min-h-svh flex-col">
     <CaseTrail/>
-    <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-5 sm:px-6"><View/></main>
+    <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 pt-5 pb-20 sm:px-6"><View/></main>
     <KeyHints/>
+    <Assistant/>
     <DecisionModal/>
     <ToastContainer/>
   </div>

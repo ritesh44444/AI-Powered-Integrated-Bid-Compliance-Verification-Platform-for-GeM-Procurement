@@ -3,14 +3,23 @@
 Confidence values are heuristic, not calibrated probabilities. Anything that cannot be
 read is reported through warnings and UNREADABLE facts. Nothing is guessed.
 """
+from collections import Counter, OrderedDict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from difflib import SequenceMatcher
+import hashlib
 from io import BytesIO
+import math
+import os
+from pathlib import Path
 import re
 from threading import Lock
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
 import pymupdf
 import pytesseract
+from scipy.ndimage import maximum_filter1d, minimum_filter1d
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -22,9 +31,14 @@ MIN_TEXT = 30
 OCR_DPI = 300
 MAX_PIXELS = 25_000_000
 OCR_TIMEOUT = 30
+GRAINY = 1.5  # typical pixel noise: clean scans measure 0, phone photos 3 or more
+RULE = 100  # pixels at 300 dpi: straight strokes this long are table lines, not letters
+LOW_DPI = 140  # below this, misread characters become common
 OCR_FACTOR = 0.8
 LABELLED, UNLABELLED = 0.9, 0.7
 CLAUSE_THRESHOLD = 0.4
+# Pages are read side by side, so each Tesseract process should keep to one core.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 # MuPDF is not thread-safe and the API runs uploads in a thread pool.
 _mupdf = Lock()
 
@@ -65,7 +79,7 @@ KEYWORDS = {key: re.compile(pattern) for key, pattern in {
 }.items()}
 # Real tenders word requirements more loosely than bids label their evidence.
 TENDER_WORDS = {**KEYWORDS, **{key: re.compile(pattern) for key, pattern in {
-    "GSTN": KEYWORDS["GSTN"].pattern + r"|\bGST (?i:documents?|details)\b|(?i:goods\s*(?:and|&)\s*ser\s?vices?\s+tax\s+registration)",
+    "GSTN": KEYWORDS["GSTN"].pattern + r"|\bGST (?i:documents?|details)\b|\b(?i:cop(?:y|ies) of) GST\b|\bGST\s*(?:,|/|&|and)\s*PAN\b|(?i:goods\s*(?:and|&)\s*ser\s?vices?\s+tax\s+registration)",
     "EPFO": KEYWORDS["EPFO"].pattern + r"|\bPF\b",
     "LOCAL_CONTENT": KEYWORDS["LOCAL_CONTENT"].pattern + r"|\bMII Compliance\b[^.]{0,40}\bYes\b",
     # "OEM" alone is everywhere (turnover relief, escalation contacts); only authorization is a requirement.
@@ -78,6 +92,8 @@ NOISE = {key: re.compile(pattern, re.I) for key, pattern in {
     "EPFO": r"INR per day",
     "ESIC": r"INR per day",
     "DEBARMENT": r"\b(?:liable|may|will|shall|can)\b(?:\s+(?!not\b)\w+){0,4}\s+(?:debar|blacklist)"
+                 # Boilerplate from the Make in India order itself, not a condition on this bidder.
+                 r"|\bdebar\w*[^.;]{0,60}\b(?:violation of this order|such other procuring entit)"
                  r"|\b(?:lead|leads|result|results)\s+(?:to|in)\b[^.;]{0,40}(?:debar|blacklist)",
     "LOCAL_CONTENT": r"\bMII Compliance\b[^.]{0,40}\bNo\b",
     "OEM": r"authori[sz]ed service provider",
@@ -98,6 +114,58 @@ THRESHOLD = re.compile(
 
 
 # ---------------------------------------------------------------- page text
+
+def _clean_scan(image):
+    """Smooth grain and even out shadows; specks otherwise read as gibberish and slow OCR badly.
+
+    Clean pages are returned untouched: smoothing them only blurs the characters.
+    """
+    image = image.convert("L")
+    w, h = image.size
+    middle = image.crop((w // 4, h // 4, w - w // 4, h - h // 4))
+    smooth = np.asarray(middle.filter(ImageFilter.GaussianBlur(3)), np.float32)
+    if np.median(np.abs(np.asarray(middle, np.float32) - smooth)) < GRAINY:
+        return image
+    image = image.filter(ImageFilter.GaussianBlur(1.5))
+    small = image.resize((max(w // 16, 1), max(h // 16, 1)))
+    paper = small.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(4)).resize(image.size)
+    flat = np.asarray(image, np.float32) / np.maximum(np.asarray(paper, np.float32), 1) * 255
+    flat[flat > 200] = 255
+    return Image.fromarray(flat.clip(0, 255).astype("uint8"))
+
+
+def _straighten(image):
+    """Undo a small tilt: text lines give the sharpest row profile when they are level."""
+    scale = 600 / max(image.size)
+    if scale >= 1:
+        return image
+    small = np.asarray(image.resize((round(image.width * scale), round(image.height * scale)), Image.BOX), np.float32)
+    ink = Image.fromarray(np.where(small < np.percentile(small, 75) * 0.8, 255, 0).astype("uint8"))
+
+    def sharpness(angle):
+        rows = np.asarray(ink.rotate(angle, Image.BILINEAR), np.float32)[30:-30].sum(axis=1)
+        return float((np.diff(rows) ** 2).sum())
+    coarse = max(range(-4, 5), key=sharpness)
+    angle = max((coarse + step / 5 for step in range(-4, 5)), key=sharpness)
+    # Sparse pages and drawings have no clear best angle: leave those alone.
+    if abs(angle) < 0.3 or sharpness(angle) <= 1.1 * sharpness(0):
+        return image
+    return image.rotate(angle, Image.BICUBIC, fillcolor=255)
+
+
+def _remove_rules(image):
+    """Erase printed table lines. Tesseract takes ruled cells for pictures and skips the words inside."""
+    pixels = np.array(image)
+    ink = (pixels < min(200, np.percentile(pixels[::8, ::8], 75) * 0.8)).astype("uint8")
+    lines = np.zeros_like(ink)
+    for axis in (0, 1):  # vertical, then horizontal; no letter has a stroke this long
+        run = maximum_filter1d(ink, 3, axis=1 - axis)  # allow for a slight slope
+        run = maximum_filter1d(minimum_filter1d(run, RULE, axis=axis), RULE, axis=axis)
+        solid = maximum_filter1d(minimum_filter1d(run, 15, axis=1 - axis), 17, axis=1 - axis)
+        lines |= maximum_filter1d(run & (1 - solid), 3, axis=1 - axis)  # keep banners, stamps and photos
+    pixels[lines > 0] = 255
+    return Image.fromarray(pixels)
+
 
 def _ocr(image):
     return pytesseract.image_to_string(image, lang="eng", timeout=OCR_TIMEOUT)
@@ -122,24 +190,58 @@ def _clean(text):
     return re.sub(r"(?m)^[ \t]*(?:(?:DEMO|FICTIONAL|-)[ \t]*)+$", "", text)
 
 
-def _read_page(doc, index, ocr=True):
-    """Return (text, method, problem) for one page."""
+def _embedded_scan(doc, page):
+    """The original image when it is the whole page: sharper than rendering it again, and faster."""
+    images = page.get_image_info(xrefs=True)
+    if len(images) != 1 or page.rotation or page.first_annot or page.first_widget:
+        return None
+    info = images[0]
+    a, b, c, d, _, _ = info["transform"]
+    edges = max(abs(x - y) for x, y in zip(info["bbox"], page.rect))
+    if (not info["xref"] or a <= 0 or d <= 0 or abs(b) + abs(c) > 0.01 or edges > 0.03 * page.rect.width
+            or info["width"] * info["height"] > 2 * MAX_PIXELS or page.get_cdrawings()
+            or doc.xref_get_key(info["xref"], "Decode")[0] != "null"):
+        return None
+    data = doc.extract_image(info["xref"])
+    if data.get("smask") or data.get("ext") not in ("jpeg", "png"):
+        return None
+    image = Image.open(BytesIO(data["image"]))  # header only; pixels are decoded by the worker
+    return image if image.mode in ("L", "RGB") else None
+
+
+def _page_content(doc, index):
+    """Return (text, scan). scan is (image, target size) when the page needs OCR, otherwise None."""
     with _mupdf:
         page = doc[index]
         text = _clean(page.get_text("text", sort=True))
         if len("".join(text.split())) >= MIN_TEXT:
-            return text, "text", None
+            return text, None
         area = page.rect.width * page.rect.height
-        dpi = min(OCR_DPI, int(72 * (MAX_PIXELS / max(area, 1)) ** 0.5))
-        pix = page.get_pixmap(dpi=max(dpi, 1), colorspace=pymupdf.csGRAY)
-        if pix.is_unicolor:
-            return "", "text", None  # genuinely blank page
-        if not ocr:
-            return text, "text", OCR_CAP
-        png = pix.tobytes("png")
+        dpi = max(min(OCR_DPI, int(72 * (MAX_PIXELS / max(area, 1)) ** 0.5)), 1)
+        size = max(round(page.rect.width * dpi / 72), 1), max(round(page.rect.height * dpi / 72), 1)
+        try:
+            image = None if text.strip() else _embedded_scan(doc, page)
+        except Exception:  # unusual image: render the page instead
+            image = None
+        if image is None:
+            pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+            if pix.is_unicolor:
+                return "", None  # genuinely blank page
+            image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+            size = image.size
+        return text, (image, size)
+
+
+def _read_scan(text, image, size):
+    """Return (text, method, problem) for one scanned page. Runs in a worker thread."""
     try:
-        with Image.open(BytesIO(png)) as image:
-            scanned = _clean(_ocr(image))
+        image = image.convert("L")
+        low, high = image.getextrema()
+        if low == high:
+            return "", "text", None
+        if image.size != size:
+            image = image.resize(size, Image.LANCZOS)
+        scanned = _clean(_ocr(_remove_rules(_straighten(_clean_scan(image)))))
     except Exception as error:  # missing binary, timeout, engine failure: report, never crash
         return text, "text", f"OCR failed ({type(error).__name__})"
     if len("".join(scanned.split())) < 5:
@@ -147,8 +249,63 @@ def _read_page(doc, index, ocr=True):
     return scanned, "ocr", None
 
 
+def _read_page(doc, index, ocr=True):
+    """Return (text, method, problem) for one page."""
+    text, scan = _page_content(doc, index)
+    if not scan:
+        return text, "text", None
+    return _read_scan(text, *scan) if ocr else (text, "text", OCR_CAP)
+
+
+def _worker_count():
+    """Pages read at once. Small hosting plans report the whole machine's cores, so check their limits."""
+    if os.getenv("OCR_WORKERS", "").isdigit():
+        return max(1, int(os.environ["OCR_WORKERS"]))
+    count = min(12, max(1, (os.cpu_count() or 2) - 1))
+    try:
+        memory = Path("/sys/fs/cgroup/memory.max").read_text().strip()
+        if memory.isdigit():
+            count = min(count, int(memory) // 300_000_000)
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if quota.isdigit():
+            count = min(count, math.ceil(int(quota) / int(period)))
+    except (OSError, ValueError):
+        pass
+    return max(1, count)
+
+
+WORKERS = _worker_count()
+_readers = ThreadPoolExecutor(WORKERS, thread_name_prefix="ocr")  # shared, so uploads queue fairly
+_recent, _recent_lock, KEEP = OrderedDict(), Lock(), 16
+
+
+def _scan_dpi(doc, index):
+    """Resolution of the largest image on the page, or None."""
+    with _mupdf:
+        sizes = [72 * image["width"] / max(abs(image["bbox"][2] - image["bbox"][0]), 1)
+                 for image in sorted(doc[index].get_image_info(), key=lambda i: pymupdf.Rect(i["bbox"]).get_area())]
+    return round(sizes[-1]) if sizes else None
+
+
 def _read(pdf):
-    """Return (pages, problems, warnings). pages: (number, text, method); problems: (number, why)."""
+    """Return (pages, problems, warnings). pages: (number, text, method); problems: (number, why).
+
+    The same file read again, for example after a mistyped company name, comes from memory.
+    """
+    key = (hashlib.sha256(pdf).digest(), _ocr, MAX_PAGES, MAX_OCR_PAGES)
+    with _recent_lock:
+        found = _recent.get(key)
+    if found is None:
+        found = _read_pages(pdf)
+        if found[0] and not found[1]:  # never remember a failure that may pass next time
+            with _recent_lock:
+                _recent[key] = found
+                while len(_recent) > KEEP:
+                    _recent.popitem(last=False)
+    return tuple(list(part) for part in found)
+
+
+def _read_pages(pdf):
     def broken(why):
         return [], [(1, why)], [f"Document could not be read: {why}"]
 
@@ -165,21 +322,36 @@ def _read(pdf):
             return broken("password protected")
         if not count:
             return broken("no pages")
-        pages, problems, warnings, scanned, skipped = [], [], [], 0, []
+        pages, problems, warnings, scanned, skipped, blurry = [], [], [], 0, [], []
+        results, waiting = [], deque()
         for index in range(min(count, MAX_PAGES)):
             try:
-                text, method, problem = _read_page(doc, index, scanned < MAX_OCR_PAGES)
-                if problem == OCR_CAP:
+                text, scan = _page_content(doc, index)
+                result = (text, "text", None)
+                if scan and scanned >= MAX_OCR_PAGES:
                     skipped.append(index + 1)
-                    problem = None
-                scanned += method == "ocr" or bool(problem)
+                elif scan:
+                    scanned += 1
+                    while len(waiting) > WORKERS:  # keep only a few page images in memory
+                        waiting.popleft().result()
+                    result = _readers.submit(_read_scan, text, *scan)
+                    waiting.append(result)
             except Exception as error:
-                text, method, problem = "", "text", f"page error ({type(error).__name__})"
+                result = ("", "text", f"page error ({type(error).__name__})")
+            results.append(result)
+        for index, result in enumerate(results):
+            text, method, problem = result if isinstance(result, tuple) else result.result()
             if text.strip():
                 pages.append((index + 1, text, method))
+            dpi = _scan_dpi(doc, index) if method == "ocr" else None
+            if dpi and dpi < LOW_DPI:
+                blurry.append(str(index + 1))
             if problem:
                 problems.append((index + 1, problem))
                 warnings.append(f"Page {index + 1} is unreadable: {problem}")
+        if blurry:
+            warnings.append(f"Page {', '.join(blurry)}: low-quality scan, so characters may be misread. "
+                            "Check each value against the page, or request a clearer copy")
         if skipped:
             problems.append((skipped[0], OCR_CAP))
             warnings.append(f"{len(skipped)} scanned pages from page {skipped[0]} were not read: {OCR_CAP}")
@@ -264,7 +436,7 @@ def parse_tender(pdf: bytes, document_id: str) -> dict:
     clauses = _clauses(pages)
     if not clauses:
         return dict(document_id=document_id, rules=[],
-                    warnings=warnings or ["No requirement text found"])
+                    warnings=warnings or ["No requirement text found"], pages=pages)
     matches = _match_clauses(clauses)
     rules = []
     for key, (label, weight, critical, comparator, expected) in REQUIREMENTS.items():
@@ -300,7 +472,7 @@ def parse_tender(pdf: bytes, document_id: str) -> dict:
         rules.append(dict(id=key, label=label, weight=weight, critical=critical, applicable=applicable,
                           comparator=comparator, expected_value=expected, source_page=page,
                           source_snippet=text[start:start + 300]))
-    return dict(document_id=document_id, rules=rules, warnings=warnings)
+    return dict(document_id=document_id, rules=rules, warnings=warnings, pages=pages)
 
 
 # --------------------------------------------------------------------- bid
@@ -459,6 +631,25 @@ def _snippet(text, start, end):
     return " ".join(text[left:max(end, left + 120)].split())[:240]
 
 
+def _agree_names(facts, warnings):
+    """A scan may misread one letter of the company name; the file's other pages settle it.
+
+    Only a near-identical name with the same digits is corrected, and only when most pages agree.
+    """
+    names = Counter(f["value"] for f in facts if f["field_name"] == "COMPANY")
+    if len(names) < 2:
+        return
+    usual, count = names.most_common(1)[0]
+    for fact in facts:
+        value = fact["value"]
+        if (fact["field_name"] == "COMPANY" and fact["extraction_method"] == "ocr" and value != usual
+                and count >= 2 and count > names[value]
+                and re.findall(r"\d", value) == re.findall(r"\d", usual)
+                and SequenceMatcher(None, value.casefold(), usual.casefold()).ratio() >= 0.9):
+            fact["value"] = usual
+            warnings.append(f"Page {fact['page']}: scan reads {value}, taken as {usual} from the other pages. Please check")
+
+
 def parse_bid(pdf: bytes, document_id: str) -> dict:
     """Extract only facts stated in the document. Missing evidence yields no fact."""
     pages, problems, warnings = _read(pdf)
@@ -484,10 +675,11 @@ def parse_bid(pdf: bytes, document_id: str) -> dict:
                               evidence_snippet=_snippet(text, start, end),
                               confidence=round(confidence * (OCR_FACTOR if method == "ocr" else 1), 2),
                               extraction_method=method))
+    _agree_names(facts, warnings)
     for number, why in problems:
         facts.append(dict(field_name="UNREADABLE", value="UNREADABLE", document_id=document_id, page=number,
                           evidence_snippet=f"Page {number}: {why}", confidence=0.0,
                           extraction_method="ocr" if why.startswith("OCR") else "text"))
     if not facts:
         warnings.append("No supported evidence found in this document")
-    return dict(document_id=document_id, facts=facts, warnings=warnings)
+    return dict(document_id=document_id, facts=facts, warnings=warnings, pages=pages)

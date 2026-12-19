@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from datetime import date
 import hashlib
+import json
 import os
 from pathlib import Path
 import secrets
@@ -9,10 +10,12 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from . import db, schemas
+from .services import assistant
 from .services.compliance import evaluate
 from .services.scoring import summarize
 
@@ -57,6 +60,20 @@ class Confirmation(BaseModel):
 class Decision(BaseModel):
     outcome: Literal["APPROVE", "REJECT", "CLARIFY"]
     reason: Name
+
+
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: Annotated[str, StringConstraints(min_length=1, max_length=8000)]
+
+
+class Question(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    history: list[Turn] = Field(default=[], max_length=12)
+    tender_id: str = Field(default="", max_length=64)
+    evaluation_id: str = Field(default="", max_length=64)
+    check_id: str = Field(default="", max_length=64)
+    view: str = Field(default="", max_length=20)
 
 
 def uid():
@@ -120,7 +137,8 @@ def upload(key, file, actor, kind):
     try:
         doc_id = uid()
         model = schemas.TenderUpload if kind == "tender" else schemas.BidUpload
-        parsed = model.model_validate(parse(raw, doc_id))
+        read = parse(raw, doc_id)
+        parsed = model.model_validate(read)
         if parsed.document_id != doc_id:
             raise ValueError("Document ID mismatch")
         if kind == "tender" and len({r.id for r in parsed.rules}) != len(parsed.rules):
@@ -132,6 +150,7 @@ def upload(key, file, actor, kind):
         raise HTTPException(422, "Cannot parse PDF. Use an unlocked PDF.") from error
     with tx() as c:
         db.append(c, key, actor, "upload", dict(**result, sha256=hashlib.sha256(raw).hexdigest()))
+        db.save_pages(c, doc_id, read.get("pages", []))
     return result
 
 
@@ -254,6 +273,37 @@ def workspace(actor: Actor):
     with app.state.engine.connect() as c:
         rows = c.execute(db.select(db.events).order_by(db.events.c.sequence))
         return {"events": [dict(row) for row in rows.mappings()]}
+
+
+@app.get("/api/assistant")
+def assistant_status(actor: Actor):
+    return assistant.status()
+
+
+@app.post("/api/assistant")
+def assistant_ask(data: Question, actor: Actor):
+    """Read-only: answers from the workspace through Gemini and writes nothing."""
+    try:
+        return assistant.ask(app.state.engine, **data.model_dump())
+    except assistant.AssistantError as error:
+        raise HTTPException(error.status, str(error)) from error
+
+
+@app.post("/api/assistant/stream")
+def assistant_stream(data: Question, actor: Actor):
+    """The same answer as JSON lines, sent while it is being written. Failures arrive as {"error"}."""
+    def lines():
+        try:
+            for event in assistant.stream(app.state.engine, **data.model_dump()):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except assistant.AssistantError as error:
+            yield json.dumps(dict(error=str(error))) + "\n"
+        except Exception:
+            yield json.dumps(dict(error="The assistant failed. Try again.")) + "\n"
+            raise
+    # Ask proxies not to hold the answer back until it is complete.
+    return StreamingResponse(lines(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 dist = Path(__file__).resolve().parents[2] / "frontend/dist"

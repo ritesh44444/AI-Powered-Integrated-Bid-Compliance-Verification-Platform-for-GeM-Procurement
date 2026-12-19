@@ -64,6 +64,10 @@
       "DEMO-GSTN-L402": {
         "company": "Demo Lekhni Supplies",
         "status": "active"
+      },
+      "DEMO-GSTN-V601": {
+        "company": "Demo Vidya Infotech",
+        "status": "active"
       }
     },
     "unavailable": [
@@ -139,6 +143,10 @@
       "DEMO-PAN-G501": {
         "company": "Demo Ganak Computers",
         "status": "active"
+      },
+      "DEMO-PAN-V601": {
+        "company": "Demo Vidya Infotech",
+        "status": "active"
       }
     },
     "unavailable": []
@@ -184,6 +192,10 @@
       "DEMO-UDYAM-K401": {
         "company": "Demo Kagaz Stationers",
         "status": "active"
+      },
+      "DEMO-UDYAM-V601": {
+        "company": "Demo Vidya Infotech",
+        "status": "active"
       }
     },
     "unavailable": []
@@ -225,6 +237,10 @@
       "DEMO-EPFO-P302": {
         "company": "Demo Prahari Guards",
         "status": "inactive"
+      },
+      "DEMO-EPFO-V601": {
+        "company": "Demo Vidya Infotech",
+        "status": "active"
       }
     },
     "unavailable": [
@@ -273,6 +289,10 @@
       "DEMO-ESIC-S301": {
         "company": "Demo Suraksha Services",
         "status": "active"
+      },
+      "DEMO-ESIC-V601": {
+        "company": "Demo Vidya Infotech",
+        "status": "active"
       }
     },
     "unavailable": [
@@ -319,6 +339,10 @@
       },
       "DEMO-DL-G501": {
         "company": "Demo Ganak Computers",
+        "status": "active"
+      },
+      "DEMO-DL-V601": {
+        "company": "Demo Vidya Infotech",
         "status": "active"
       }
     },
@@ -380,6 +404,10 @@
       },
       "DEMO-DEBAR-P302": {
         "company": "Demo Prahari Guards",
+        "status": "active"
+      },
+      "DEMO-DEBAR-V601": {
+        "company": "Demo Vidya Infotech",
         "status": "active"
       }
     },
