@@ -47,12 +47,24 @@ def test_demo_tender():
     TenderUpload.model_validate(out)
     rules = {r["id"]: r for r in out["rules"]}
     assert {k: r["weight"] for k, r in rules.items()} == dict(
-        GSTN=20, PAN_MCA21=20, UDYAM=10, EPFO=10, ESIC=10, DIGILOCKER=10, LOCAL_CONTENT=15, OEM=5)
-    assert {k for k, r in rules.items() if r["critical"]} == {"GSTN", "PAN_MCA21", "LOCAL_CONTENT"}
-    assert all(r["applicable"] for r in out["rules"]) and out["warnings"] == []
+        GSTN=20, PAN_MCA21=20, UDYAM=10, EPFO=10, ESIC=10, DIGILOCKER=10, DEBARMENT=10, LOCAL_CONTENT=15, OEM=5)
+    assert {k for k, r in rules.items() if r["critical"]} == {"GSTN", "PAN_MCA21", "DEBARMENT", "LOCAL_CONTENT"}
+    assert not rules["DEBARMENT"]["applicable"]
+    assert all(r["applicable"] for k, r in rules.items() if k != "DEBARMENT")
     assert rules["LOCAL_CONTENT"]["expected_value"] == 50
     assert rules["LOCAL_CONTENT"]["source_page"] == rules["OEM"]["source_page"] == 2
     assert "at least 50%" in rules["LOCAL_CONTENT"]["source_snippet"]
+
+
+def test_debarment_tender_and_bid():
+    rules, _ = tender("Bidder must not be debarred or blacklisted and must provide debarment clearance.")
+    assert rules["DEBARMENT"]["applicable"] and rules["DEBARMENT"]["critical"]
+    out = bid("Company: Demo Watchlist Traders\nDebarment clearance: DEMO-DEBAR-FLAG")
+    assert values(out, "DEBARMENT") == ["DEMO-DEBAR-FLAG"]
+    checks = evaluate("Demo Watchlist Traders", "2026-12-19", [rules["DEBARMENT"]], out["facts"])
+    assert checks[0]["status"] == "FAIL"
+    assert "escalate" in checks[0]["recommendation"].lower()
+    assert summarize(checks)["risk"] == "HIGH"
 
 
 @pytest.mark.parametrize("folder,company,expected,problems", [
@@ -71,7 +83,7 @@ def test_demo_bids(folder, company, expected, problems):
         assert str(fact["value"]) in fact["evidence_snippet"] and fact["extraction_method"] == "text"
         assert "FICTIONAL - DEMO" not in fact["evidence_snippet"]
     checks = evaluate(company, "2026-12-19", demo_rules()["rules"], facts)
-    assert {c["rule"]["id"]: c["status"] for c in checks if c["status"] != "PASS"} == problems
+    assert {c["rule"]["id"]: c["status"] for c in checks if c["status"] not in {"PASS", "NOT_APPLICABLE"}} == problems
     result = summarize(checks)
     assert (result["score"], result["coverage"], result["risk"], result["provisional"]) == expected
 
@@ -100,7 +112,7 @@ def test_ocr_failure_is_unreadable(monkeypatch):
     BidUpload.model_validate(out)
     assert values(out, "UNREADABLE") and out["warnings"]
     checks = evaluate("Demo Cedar", "2026-12-19", demo_rules()["rules"], out["facts"])
-    assert {c["status"] for c in checks} == {"UNKNOWN"}
+    assert {c["status"] for c in checks if c["rule"]["applicable"]} == {"UNKNOWN"}
     assert parser.parse_tender(raw, "scan")["rules"] == []
 
 

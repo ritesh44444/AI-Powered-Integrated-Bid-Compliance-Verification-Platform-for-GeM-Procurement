@@ -11,3 +11,10 @@
 !frontend/index.html
 !frontend/*.json
 !frontend/vite.config.ts
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.env*
+**/*.db

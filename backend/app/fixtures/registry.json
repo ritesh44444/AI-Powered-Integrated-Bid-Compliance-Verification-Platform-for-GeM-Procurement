@@ -237,5 +237,52 @@
       }
     },
     "unavailable": []
+  },
+  "DEBARMENT": {
+    "records": {
+      "DEMO-DEBAR-A001": {
+        "company": "Alpha Demo Systems Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-DEBAR-B001": {
+        "company": "Demo Technologies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-DEBAR-C001": {
+        "company": "Gamma Demo Supplies Pvt Ltd",
+        "status": "active"
+      },
+      "DEMO-DEBAR-A100": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-DEBAR-B100": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-DEBAR-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      },
+      "DEMO-DEBAR-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-DEBAR-B": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-DEBAR-C": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      },
+      "DEMO-DEBAR-FLAG": {
+        "company": "Demo Watchlist Traders",
+        "status": "debarred"
+      }
+    },
+    "unavailable": [
+      "DEMO-DEBAR-UNAVAIL"
+    ]
   }
 }

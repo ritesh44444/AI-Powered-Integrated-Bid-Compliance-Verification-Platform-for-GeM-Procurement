@@ -16,7 +16,7 @@ def test_percentage(values, status):
     assert evaluate("LOCAL_CONTENT", values)["status"] == status
 
 
-@pytest.mark.parametrize("source", ["GSTN","PAN_MCA21","UDYAM","EPFO","ESIC","DIGILOCKER"])
+@pytest.mark.parametrize("source", ["GSTN","PAN_MCA21","UDYAM","EPFO","ESIC","DIGILOCKER","DEBARMENT"])
 def test_registry(source, monkeypatch):
     def lookup(key, ref):
         assert ref.startswith("DEMO-")
@@ -35,3 +35,13 @@ def test_registry(source, monkeypatch):
         source=k, simulated=True, status="FOUND",
         verified_fields=dict(company=" Demo   Cedar ", status="active")))
     assert evaluate(source, ["DEMO-A"])["status"] == "PASS"
+
+
+def test_debarment_triggers_escalation(monkeypatch):
+    monkeypatch.setattr(compliance, "lookup", lambda k, r: dict(
+        source=k, simulated=True, status="FOUND",
+        verified_fields=dict(company="Demo Cedar", status="debarred")))
+    out = evaluate("DEBARMENT", ["DEMO-DEBAR-FLAG"])
+    assert out["status"] == "FAIL"
+    assert "escalate" in out["recommendation"].lower()
+    assert summarize([out])["risk"] == "HIGH"

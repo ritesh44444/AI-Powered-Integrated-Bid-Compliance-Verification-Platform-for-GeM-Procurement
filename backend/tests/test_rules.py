@@ -5,7 +5,7 @@ import pytest
 from app.schemas import Registry
 from app.services import rules
 
-KEYS = ["GSTN", "PAN_MCA21", "UDYAM", "EPFO", "ESIC", "DIGILOCKER"]
+KEYS = ["GSTN", "PAN_MCA21", "UDYAM", "EPFO", "ESIC", "DIGILOCKER", "DEBARMENT"]
 
 
 @pytest.fixture(autouse=True)
@@ -50,3 +50,11 @@ def test_retries_and_delay(monkeypatch):
 def test_missing_fixture(monkeypatch, tmp_path):
     monkeypatch.setattr(rules, "FIXTURE", tmp_path / "absent.json")
     assert rules.lookup("GSTN", "DEMO-GSTN-A001")["status"] == "UNAVAILABLE"
+
+
+def test_debarment_flag_and_unavailable():
+    flagged = rules.lookup("DEBARMENT", "DEMO-DEBAR-FLAG")
+    Registry.model_validate(flagged)
+    assert flagged["status"] == "FOUND"
+    assert flagged["verified_fields"]["status"] == "debarred"
+    assert rules.lookup("DEBARMENT", "DEMO-DEBAR-UNAVAIL")["status"] == "UNAVAILABLE"

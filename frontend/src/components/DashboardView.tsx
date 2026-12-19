@@ -7,7 +7,7 @@ import type {BidderSubmission} from '../types/compliance'
 
 const steps=[
   {icon:FileText,title:'Upload a tender',text:'Check the extracted clauses and confirm the scoring rules.'},
-  {icon:ScanLine,title:'Verify bidder evidence',text:'Compare declarations against the tender and six simulated registries.'},
+  {icon:ScanLine,title:'Verify bidder evidence',text:'Compare declarations against the tender and seven simulated registries.'},
   {icon:Scale,title:'Record your decision',text:'Review flagged checks and sign with a reason in the audit trail.'},
 ]
 

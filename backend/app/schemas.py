@@ -2,7 +2,7 @@
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
-Key = Literal["GSTN", "PAN_MCA21", "UDYAM", "EPFO", "ESIC", "DIGILOCKER", "LOCAL_CONTENT", "OEM"]
+Key = Literal["GSTN", "PAN_MCA21", "UDYAM", "EPFO", "ESIC", "DIGILOCKER", "DEBARMENT", "LOCAL_CONTENT", "OEM"]
 
 
 class Rule(BaseModel):

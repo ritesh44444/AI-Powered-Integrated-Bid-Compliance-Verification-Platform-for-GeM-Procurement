@@ -14,6 +14,7 @@ const CHECK_COLUMNS = [
   'EPFO',
   'ESIC',
   'DIGILOCKER',
+  'DEBARMENT',
   'LOCAL_CONTENT',
   'OEM',
 ];
@@ -25,6 +26,7 @@ const SHORT_HEADERS: Record<string, string> = {
   EPFO: 'EPFO',
   ESIC: 'ESIC',
   DIGILOCKER: 'DigiLkr',
+  DEBARMENT: 'Debar',
   LOCAL_CONTENT: 'Local %',
   OEM: 'OEM',
 };

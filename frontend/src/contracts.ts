@@ -1,4 +1,4 @@
-export type Key = "GSTN"|"PAN_MCA21"|"UDYAM"|"EPFO"|"ESIC"|"DIGILOCKER"|"LOCAL_CONTENT"|"OEM"
+export type Key = "GSTN"|"PAN_MCA21"|"UDYAM"|"EPFO"|"ESIC"|"DIGILOCKER"|"DEBARMENT"|"LOCAL_CONTENT"|"OEM"
 export type Evidence = {document_id:string,page:number,evidence_snippet:string,confidence:number,extraction_method:"text"|"ocr"|"manual"}
 export type Fact = Evidence & {field_name:string,value:string|number}
 export type Rule = {id:Key,label:string,weight:number,critical:boolean,applicable:boolean,comparator:string,expected_value:string|number,source_page:number|null,source_snippet:string}

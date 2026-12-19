@@ -51,7 +51,7 @@ class Bidder(BaseModel):
 
 
 class Confirmation(BaseModel):
-    rules: list[schemas.Rule] = Field(min_length=1, max_length=8)
+    rules: list[schemas.Rule] = Field(min_length=1, max_length=9)
 
 
 class Decision(BaseModel):

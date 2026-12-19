@@ -34,6 +34,7 @@ REQUIREMENTS = {
     "EPFO": ("EPFO registration", 10, False, "active_and_name_matches", "active"),
     "ESIC": ("ESIC registration", 10, False, "active_and_name_matches", "active"),
     "DIGILOCKER": ("DigiLocker document", 10, False, "active_and_name_matches", "active"),
+    "DEBARMENT": ("Debarment / blacklist clearance", 10, True, "active_and_name_matches", "active"),
     # An officer must supply any missing threshold before applying this requirement.
     "LOCAL_CONTENT": ("Local content percentage", 15, True, ">=", "UNSET"),
     "OEM": ("OEM authorization", 5, False, ">=", "evaluation_date"),
@@ -45,6 +46,7 @@ SEEDS = {
     "EPFO": "employees provident fund organisation EPFO registration and contribution compliance",
     "ESIC": "employees state insurance corporation ESIC registration and contribution compliance",
     "DIGILOCKER": "documents must be shared through DigiLocker with valid consent reference",
+    "DEBARMENT": "bidder must not be debarred or blacklisted by any government agency debarment clearance",
     "LOCAL_CONTENT": "minimum percentage of local content make in india class-I local supplier declaration",
     "OEM": "original equipment manufacturer OEM authorization letter valid on evaluation date",
 }
@@ -55,6 +57,7 @@ KEYWORDS = {key: re.compile(pattern) for key, pattern in {
     "EPFO": r"(?i:\bEPFO?\b|provident fund)",
     "ESIC": r"(?i:\bESIC?\b|state insurance)",
     "DIGILOCKER": r"(?i:\bDigi\s?Locker\b)",
+    "DEBARMENT": r"(?i:\bdebar(?:ment|red)?\b|\bblacklist(?:ed|ing)?\b|\bnon[\s-]?debarment\b)",
     "LOCAL_CONTENT": r"(?i:\blocal[\s-]+content\b)",
     "OEM": r"(?i:\bOEM\b|original equipment manufacturer|manufacturer'?s? authori[sz]ation)",
 }.items()}
@@ -250,9 +253,10 @@ LABELS = {
     "EPFO": r"EPFO?\b",
     "ESIC": r"ESIC?\b",
     "DIGILOCKER": r"Digi[ \t]?Locker\b",
+    "DEBARMENT": r"(?:Non[\s-]?)?(?:Debar(?:ment|red)?|Blacklist(?:ing)?)(?:[ \t]+Clearance)?\b",
 }
 REF_LABEL = {key: re.compile(rf"\b{label}{SUFFIX}[ \t]*[:=]", re.I) for key, label in LABELS.items()}
-REF_PREFIX = re.compile(r"\bDEMO-(?:(GSTI?N?)|(PAN|MCA)|(UDYAM)|(EPFO?)|(ESIC?)|(DIGILOCKER|DIGI|DL))-[A-Z0-9-]*[A-Z0-9]")
+REF_PREFIX = re.compile(r"\bDEMO-(?:(GSTI?N?)|(PAN|MCA)|(UDYAM)|(EPFO?)|(ESIC?)|(DIGILOCKER|DIGI|DL)|(DEBAR(?:MENT)?|BLACKLIST))-[A-Z0-9-]*[A-Z0-9]")
 VALID_REF = re.compile(r"DEMO-[A-Z0-9-]+")
 
 COMPANY = re.compile(

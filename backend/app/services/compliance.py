@@ -91,6 +91,14 @@ def check(company, day, rule, facts):
             return result("UNKNOWN", "Similar company names", "Review spelling and ownership")
         return result("FAIL", f"Registered to {record['company']} instead of {company}",
                       "Clarify registered identity")
+    if key == "DEBARMENT":
+        if record["status"] == "debarred":
+            return result("FAIL", "Simulated debarment record matched",
+                          "Escalate for mandatory officer review (no automated rejection)")
+        if record["status"] not in {"active", "clear"}:
+            return result("FAIL", "Unrecognized debarment clearance status",
+                          "Escalate for mandatory officer review")
+        return result("PASS", "No active debarment record in simulated list")
     if record["status"] != "active":
         return result("FAIL", "Inactive credential", "Request active credential")
     return result("PASS", "Active simulated record matches bidder")
