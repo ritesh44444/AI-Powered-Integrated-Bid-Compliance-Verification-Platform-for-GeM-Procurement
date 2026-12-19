@@ -24,7 +24,7 @@ function DocumentPicker({multiple=false}:{multiple?:boolean}){
 }
 
 export function UploadView({startNewTender=false}:{startNewTender?:boolean}){
-  const {activeTender,tenders,setActiveTenderId,refreshWorkspace,openEvidence,activeTenderBidders}=useWorkspace()
+  const {activeTender,tenders,setActiveTenderId,refreshWorkspace,openEvidence,openCreatedTender,activeTenderBidders}=useWorkspace()
   const [creating,create]=useState(startNewTender||!activeTender)
   const [rules,edit]=useState<Rule[]>(activeTender?.rules??[])
   const [review,setReview]=useState(!activeTender?.confirmed)
@@ -63,7 +63,7 @@ export function UploadView({startNewTender=false}:{startNewTender?:boolean}){
       run(async()=>{
         const {id}=await request<{id:string}>('/tenders',{title:form.get('title'),evaluation_date:day})
         const doc=await upload<{rules:Rule[]}>('/tenders/'+id,form.get('pdf') as File)
-        await refreshWorkspace();setActiveTenderId(id);edit(doc.rules);create(false);setReview(true)
+        await refreshWorkspace();openCreatedTender(id);edit(doc.rules);create(false);setReview(true)
       })
     }}>
       <label className="block">Tender title<input required className={input} name="title" placeholder="Enter tender title"/></label>

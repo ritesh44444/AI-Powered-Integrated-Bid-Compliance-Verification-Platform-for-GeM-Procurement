@@ -1,22 +1,62 @@
 import {Login} from '../components/Login'
-import React,{createContext,useContext,useState} from 'react'
+import React,{createContext,useContext,useEffect,useState} from 'react'
 import {loadWorkspace,locateBreak,login,request} from '../services/complianceApi'
 import type {DecisionStatus,IntegrityCheckResult,NavView,ToastMessage} from '../types/compliance'
+
+type WorkspaceNavigation={
+  activeView:NavView
+  activeTenderId:string
+  selectedBidderId:string
+  selectedCheckCode:string
+}
+
+const overview:WorkspaceNavigation={
+  activeView:'dashboard',activeTenderId:'',selectedBidderId:'',selectedCheckCode:'',
+}
+
+function readNavigation():WorkspaceNavigation{
+  return window.history.state?.workspaceNavigation??overview
+}
 
 function useSession(){
   const [username,setUsername]=useState('')
   const [workspace,setWorkspace]=useState<Awaited<ReturnType<typeof loadWorkspace>>>()
-  const [activeView,setActiveView]=useState<NavView>('dashboard')
-  const [activeTenderId,setActiveTenderId]=useState('')
-  const [selectedBidderId,setSelectedBidderId]=useState('')
-  const [selectedCheckCode,setSelectedCheckCode]=useState('')
+  const [navigation,setNavigation]=useState(readNavigation)
+  const {activeView,activeTenderId,selectedBidderId,selectedCheckCode}=navigation
   const [decisionModalBidderId,modal]=useState<string|null>(null)
   const [lastIntegrityResult,proof]=useState<IntegrityCheckResult|null>(null)
   const [toasts,notify]=useState<ToastMessage[]>([])
   const {tenders,bidders,audit,history}:Awaited<ReturnType<typeof loadWorkspace>>=workspace??{tenders:[],bidders:[],audit:[],history:[]}
-  const activeTender=tenders.find(t=>t.id===activeTenderId)??tenders[0]
+  const evidenceBidder=activeView==='evidence'?history.find(b=>b.id===selectedBidderId):undefined
+  const tenderId=evidenceBidder?.tender_id??activeTenderId
+  const activeTender=tenders.find(t=>t.id===tenderId)??tenders[0]
   const activeTenderBidders=bidders.filter(b=>b.tender_id===activeTender?.id)
   const selectedBidder=history.find(b=>b.id===selectedBidderId&&b.tender_id===activeTender?.id)??activeTenderBidders[0]
+
+  useEffect(()=>{
+    function restoreNavigation(){
+      setNavigation(readNavigation())
+      modal(null)
+    }
+    window.addEventListener('popstate',restoreNavigation)
+    return ()=>window.removeEventListener('popstate',restoreNavigation)
+  },[])
+
+  function updateNavigation(changes:Partial<WorkspaceNavigation>,addEntry=false){
+    // Read history directly so consecutive selection updates use the same entry.
+    const current=readNavigation()
+    const next={...current,...changes}
+    if(Object.keys(changes).every(key=>current[key as keyof WorkspaceNavigation]===next[key as keyof WorkspaceNavigation]))return
+    const state={...window.history.state,workspaceNavigation:next}
+    if(addEntry)window.history.pushState(state,'')
+    else window.history.replaceState(state,'')
+    setNavigation(next)
+  }
+
+  function setActiveView(view:NavView,id=activeTender?.id??''){
+    updateNavigation({activeView:view,activeTenderId:id},view!==activeView)
+  }
+
   const dismissToast=(id:string)=>notify(list=>list.filter(x=>x.id!==id))
   function pushToast(message:Omit<ToastMessage,'id'>){
     const id=String(Date.now())+'-'+Math.random()
@@ -30,9 +70,10 @@ function useSession(){
   }
   function openEvidence(id:string,key?:string){
     const tender=history.find(b=>b.id===id)?.tender_id
-    if(tender)setActiveTenderId(tender)
-    setSelectedBidderId(id);setSelectedCheckCode(key??'')
-    setActiveView('evidence')
+    updateNavigation({
+      activeView:'evidence',activeTenderId:tender??activeTender?.id??'',
+      selectedBidderId:id,selectedCheckCode:key??'',
+    },true)
   }
   async function commitDecision(id:string,status:DecisionStatus,reason:string){
     const outcome=({APPROVED:'APPROVE',REJECTED:'REJECT',CLARIFICATION:'CLARIFY'} as Record<string,string>)[status]
@@ -49,9 +90,10 @@ function useSession(){
     }catch(e){pushToast({kind:'error',title:String(e)})}
   }
   return {workspace,username,setUsername,history,refreshWorkspace,loading:false,tenders,bidders,audit,activeView,setActiveView,
-    activeTenderId:activeTender?.id??'',setActiveTenderId,activeTender,activeTenderBidders,
-    selectedBidder,setSelectedBidderId,selectedCheckCode,setSelectedCheckCode,
-    openComparison:(id:string)=>{setActiveTenderId(id);setActiveView('comparison')},
+    activeTenderId:activeTender?.id??'',setActiveTenderId:(id:string)=>updateNavigation({activeTenderId:id}),activeTender,activeTenderBidders,
+    openCreatedTender:(id:string)=>updateNavigation({activeView:'upload',activeTenderId:id}),
+    selectedBidder,setSelectedBidderId:(id:string)=>updateNavigation({selectedBidderId:id}),
+    selectedCheckCode,setSelectedCheckCode:(code:string)=>updateNavigation({selectedCheckCode:code}),
     openEvidence,openDecisionModal:(id:string)=>modal(id),decisionModalBidderId,closeDecisionModal:()=>modal(null),
     commitDecision,runIntegrityVerification,lastIntegrityResult,toasts,dismissToast,pushToast,
     pendingReviewCount:bidders.filter(b=>b.decision_status==='PENDING').length}

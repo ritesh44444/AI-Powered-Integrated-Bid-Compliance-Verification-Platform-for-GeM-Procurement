@@ -6,7 +6,7 @@ import {RiskText} from './StatusText'
 import {PageHeader} from './Brand'
 
 export function DashboardView(){
-  const {tenders,bidders,setActiveView,setActiveTenderId,openComparison,openEvidence}=useWorkspace()
+  const {tenders,bidders,setActiveView,openEvidence}=useWorkspace()
   const [filter,setFilter]=useState<Filter>('All bids')
   const queue=bidders.filter(b=>filter==='All bids'||category(b)===filter)
     .sort((a,b)=>Number(b.decision_status==='PENDING')-Number(a.decision_status==='PENDING'))
@@ -43,7 +43,7 @@ export function DashboardView(){
           <thead><tr><th>Tender ID</th><th>Title</th><th>Evaluation date</th><th>Requirements</th><th className="text-right">Bids</th></tr></thead>
           <tbody>{tenders.map(t=><tr key={t.id}>
             <td className="font-mono whitespace-nowrap">{t.gem_bid_id}</td>
-            <td><button className="link text-left font-medium" onClick={()=>{setActiveTenderId(t.id);t.confirmed?openComparison(t.id):setActiveView('upload')}}>{t.title}</button></td>
+            <td><button className="link text-left font-medium" onClick={()=>setActiveView(t.confirmed?'comparison':'upload',t.id)}>{t.title}</button></td>
             <td className="font-mono whitespace-nowrap">{formatShortDate(t.closing_date)}</td>
             <td>{t.confirmed?t.rules.length+' confirmed':'Awaiting confirmation'}</td>
             <td className="text-right font-mono">{bidders.filter(b=>b.tender_id===t.id).length}</td>
