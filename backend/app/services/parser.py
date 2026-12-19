@@ -63,6 +63,7 @@ WAIVED = re.compile(r"\bnot\s+(?:be\s+)?(?:required|applicable|mandatory|necessa
 PERCENT = r"(\d+(?:\.\d+)?)\s*(?:%|per\s?cent\b)"
 THRESHOLD = re.compile(
     rf"(?:at\s+least|minimum(?:\s+of)?|not\s+(?:be\s+)?less\s+than|>=|≥)\s*{PERCENT}"
+    rf"|\bminimum\s+local[\s-]+content\b[^%.;\d]{{0,40}}{PERCENT}"
     rf"|{PERCENT}\s*(?:or\s+(?:more|above|higher)|and\s+above|minimum)", re.I)
 
 
@@ -211,7 +212,7 @@ def parse_tender(pdf: bytes, document_id: str) -> dict:
             mention = KEYWORDS[key].search(text)
             at = mention.start() if mention else 0
             found = list(THRESHOLD.finditer(text, at)) or list(THRESHOLD.finditer(text))
-            values = [_number(m.group(1) or m.group(2)) for m in found]
+            values = [_number(next(filter(None, m.groups()))) for m in found]
             if values and 0 <= values[0] <= 100:
                 expected = values[0]
                 if len(set(values)) > 1:
@@ -243,7 +244,7 @@ REF_PREFIX = re.compile(r"\bDEMO-(?:(GSTI?N?)|(PAN|MCA)|(UDYAM)|(EPFO?)|(ESIC?)|
 VALID_REF = re.compile(r"DEMO-[A-Z0-9-]+")
 
 COMPANY = re.compile(
-    r"(?:^|[ \t]{2,}|\|)[ \t]*(?:\d+[.)][ \t]*)?(?:Bidder(?:'s)? Name|Legal Name|Company Name|"
+    r"(?:^|[ \t]{2,}|\|)[ \t]*(?:\d+[.)][ \t]*)?(?:Bidder(?:'s)?(?: Name)?|Legal Name|Company(?: Name)?|"
     r"Name of (?:the )?(?:Enterprise|Bidder|Company))[ \t]*:", re.I | re.M)
 LOCAL_LABEL = re.compile(
     r"\blocal[ \t-]+content((?:[ \t]*(?:percentage|percent|declared|declaration|offered|achieved|value|share|"

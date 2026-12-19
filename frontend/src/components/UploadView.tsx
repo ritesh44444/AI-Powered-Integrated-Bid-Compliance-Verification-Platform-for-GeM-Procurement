@@ -1,0 +1,102 @@
+import {useState} from 'react'
+import {useWorkspace} from '../context/WorkspaceContext'
+import {request,upload} from '../services/complianceApi'
+import type {Rule,Fact,Evaluation} from '../contracts'
+
+const panel='space-y-4 rounded-lg border border-slate-200 bg-white p-5'
+const input='block rounded-md border border-slate-300 px-3 py-2 mt-1 w-full text-sm'
+const button='bg-blue-900 text-white text-sm font-medium rounded-md px-4 py-2 disabled:opacity-50 cursor-pointer'
+type Packet={document_id:string,facts:Fact[],warnings:string[],name:string}
+
+export function UploadView(){
+  const {activeTender,tenders,setActiveTenderId,refreshWorkspace,openEvidence,activeTenderBidders}=useWorkspace()
+  const [creating,create]=useState(!activeTender)
+  const [rules,edit]=useState<Rule[]>(activeTender?.rules??[])
+  const [review,setReview]=useState(!activeTender?.confirmed)
+  const [company,setCompany]=useState('')
+  const [bid,setBid]=useState('')
+  const [packets,add]=useState<Packet[]>([])
+  const [error,fail]=useState('')
+  const [busy,wait]=useState(false)
+  const [day,date]=useState(new Date().toLocaleDateString('sv-SE'))
+  async function run(action:()=>Promise<void>){
+    wait(true);fail('')
+    try{await action()}catch(e){fail((e as Error).message)}finally{wait(false)}
+  }
+  function reset(){setCompany('');setBid('');add([]);fail('')}
+  function update(i:number,patch:Partial<Rule>){
+    edit(rules.map((r,index)=>i===index?{...r,...patch}:r))
+  }
+  return <fieldset disabled={busy} className="space-y-5 min-w-0 text-sm">
+    <h1 className="font-display text-2xl font-bold">Upload tender and bids</h1>
+    <p>Fictional PDFs only · 5 MiB and 12 pages per file · All registry checks are simulated.</p>
+    <div className="flex flex-wrap gap-3 items-end">
+      <label className="grow">Tender<select className={input} value={creating?'':activeTender?.id} onChange={e=>{
+        const t=tenders.find(x=>x.id===e.target.value)
+        reset();create(!t)
+        if(t){setActiveTenderId(t.id);edit(t.rules);setReview(!t.confirmed)}
+      }}><option value="">New tender</option>{tenders.map(t=><option key={t.id} value={t.id}>{t.title} · {t.gem_bid_id}</option>)}</select></label>
+      {!creating&&<button className={button} onClick={()=>{reset();create(true)}}>New tender</button>}
+    </div>
+    {creating?<form className={panel} onSubmit={e=>{
+      e.preventDefault();const form=new FormData(e.currentTarget)
+      run(async()=>{
+        const {id}=await request<{id:string}>('/tenders',{title:form.get('title'),evaluation_date:day})
+        const doc=await upload<{rules:Rule[]}>('/tenders/'+id,form.get('pdf') as File)
+        await refreshWorkspace();setActiveTenderId(id);edit(doc.rules);create(false);setReview(true)
+      })
+    }}>
+      <label className="block">Tender title<input required className={input} name="title" defaultValue="Office equipment procurement"/></label>
+      <label className="block">Evaluation date<input className={input} type="date" required value={day} onChange={e=>date(e.target.value)}/></label>
+      <label className="block">Tender PDF<input className={input} type="file" name="pdf" required accept=".pdf"/></label>
+      <button className={button}>Extract tender rules</button>
+    </form>:review?<section className={panel}>
+      <h2 className="font-semibold text-base">Confirm tender requirements</h2>
+      {activeTender?.warnings.map((w,i)=><p key={i} className="text-amber-800">{w}</p>)}
+      {!rules.length&&<p>No supported rules. Start a new tender with a readable PDF.</p>}
+      {rules.map((rule,i)=><div key={rule.id} className="flex flex-wrap gap-4 items-center border-t border-slate-200 pt-3">
+        <label><input type="checkbox" checked={rule.applicable} onChange={()=>update(i,{applicable:!rule.applicable})}/> Apply</label>
+        <div className="flex-1 min-w-48"><b>{rule.label}</b><p className="text-xs text-slate-600">p.{rule.source_page} · {rule.source_snippet}</p></div>
+        {rule.id==='LOCAL_CONTENT'&&<label>Minimum % <input className="border w-20 rounded p-1" type="number" value={rule.expected_value} onChange={e=>update(i,{expected_value:e.target.valueAsNumber})}/></label>}
+        <label>Weight <input className="border w-16 rounded p-1" type="number" value={rule.weight} onChange={e=>update(i,{weight:e.target.valueAsNumber})}/></label>
+        <label><input type="checkbox" checked={rule.critical} onChange={()=>update(i,{critical:!rule.critical})}/> Critical</label>
+      </div>)}
+      <button className={button} disabled={!rules.some(r=>r.applicable)} onClick={()=>run(async()=>{
+        await request('/tenders/'+activeTender.id+'/rules',{rules},'PUT')
+        await refreshWorkspace();setReview(false)
+      })}>Confirm rules</button>
+    </section>:<>
+      <div className="flex gap-4">{rules.length} rules confirmed
+        <button className="text-blue-900 underline" onClick={()=>setReview(true)}>Review rules</button></div>
+      <form className={panel} onSubmit={e=>{
+        e.preventDefault();const form=e.currentTarget;const files=new FormData(form).getAll('pdf') as File[]
+        run(async()=>{
+          const id=bid||(await request<{id:string}>('/tenders/'+activeTender.id+'/bidders',{company_name:company})).id
+          setBid(id)
+          for(const file of files){
+            const result=await upload<Packet>('/bidders/'+id,file)
+            add(items=>[...items,{...result,name:file.name}])
+          }
+          form.reset()
+        })
+      }}>
+        <label className="block">Company name<input className={input} required placeholder="Demo Cedar Devices" readOnly={!!bid} value={company} onChange={e=>setCompany(e.target.value)}/></label>
+        <label className="block">Bidder PDFs<input className={input} required multiple type="file" name="pdf" accept=".pdf"/></label>
+        <button className={button}>Extract evidence</button>
+        {bid&&<button className="ml-4 underline" type="button" onClick={reset}>New bidder</button>}
+      </form>
+      {packets.map(p=><section className={panel} key={p.document_id}><b>{p.name}</b>
+        {p.warnings.map((w,i)=><p key={i}>{w}</p>)}
+        {!p.facts.length&&<p>No recognized evidence. Review manually.</p>}
+        {p.facts.map((f,i)=><p key={i}>p.{f.page} · <mark>{f.evidence_snippet}</mark> · {f.extraction_method} · {Math.round(f.confidence*100)}% heuristic confidence</p>)}
+      </section>)}
+      <button className={button} disabled={!packets.length} onClick={()=>run(async()=>{
+        const result=await request<Evaluation>('/bidders/'+bid+'/verify',{})
+        await refreshWorkspace();openEvidence(result.id)
+      })}>Run verification</button>
+      {!!activeTenderBidders.length&&<p>To rerun a previous evaluation, open its Evidence Viewer.</p>}
+    </>}
+    {busy&&<p role="status">Processing…</p>}
+    {error&&<p role="alert" className="text-red-700">{error}</p>}
+  </fieldset>
+}

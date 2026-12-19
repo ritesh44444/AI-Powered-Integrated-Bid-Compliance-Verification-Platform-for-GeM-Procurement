@@ -20,6 +20,18 @@
       "DEMO-GSTN-C100": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-GSTN-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-GSTN-B": {
+        "company": "Demo Delta Supply",
+        "status": "active"
+      },
+      "DEMO-GSTN-C": {
+        "company": "Demo Sun Systems",
+        "status": "active"
       }
     },
     "unavailable": [
@@ -51,6 +63,18 @@
       "DEMO-PAN-C100": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-PAN-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-PAN-B": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-PAN-C": {
+        "company": "Demo Sun Systems",
+        "status": "active"
       }
     },
     "unavailable": []
@@ -80,6 +104,18 @@
       "DEMO-UDYAM-C100": {
         "company": "Demo Sun Systems",
         "status": "active"
+      },
+      "DEMO-UDYAM-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-UDYAM-B": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-UDYAM-C": {
+        "company": "Demo Sun Systems",
+        "status": "active"
       }
     },
     "unavailable": []
@@ -105,10 +141,19 @@
       "DEMO-EPFO-B100": {
         "company": "Demo River Office",
         "status": "active"
+      },
+      "DEMO-EPFO-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-EPFO-B": {
+        "company": "Demo River Office",
+        "status": "active"
       }
     },
     "unavailable": [
-      "DEMO-EPFO-C100"
+      "DEMO-EPFO-C100",
+      "DEMO-EPFO-C"
     ]
   },
   "ESIC": {
@@ -134,6 +179,18 @@
         "status": "active"
       },
       "DEMO-ESIC-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      },
+      "DEMO-ESIC-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-ESIC-B": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-ESIC-C": {
         "company": "Demo Sun Systems",
         "status": "active"
       }
@@ -163,6 +220,18 @@
         "status": "active"
       },
       "DEMO-DL-C100": {
+        "company": "Demo Sun Systems",
+        "status": "active"
+      },
+      "DEMO-DIGILOCKER-A": {
+        "company": "Demo Cedar Devices",
+        "status": "active"
+      },
+      "DEMO-DIGILOCKER-B": {
+        "company": "Demo River Office",
+        "status": "active"
+      },
+      "DEMO-DIGILOCKER-C": {
         "company": "Demo Sun Systems",
         "status": "active"
       }

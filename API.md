@@ -5,6 +5,7 @@ All routes below use /api. JSON unless specified. IDs are strings. Errors use de
 | Method and path | Input | Success |
 |---|---|---|
 | GET /health | — | {status:"ok"} |
+| GET /workspace | — | {events: ordered, authenticated audit events with subject IDs and snapshots} |
 | POST /auth/login | {username,password} | {access_token,token_type:"bearer"} |
 | POST /tenders | {title,evaluation_date:"YYYY-MM-DD"} | {id} |
 | POST /tenders/{id}/documents | multipart file (PDF) | {document_id,rules:Rule[],warnings:string[]} |

@@ -41,6 +41,7 @@ def test_flow(tmp_path, monkeypatch):
             assert response.is_success, response.text
             return response.json()
 
+        assert client.get("/api/workspace").status_code in (401,403)
         assert client.post("/api/evaluations/x/decision").status_code in (401,403)
         token = post("auth/login", dict(username="officer", password=password))["access_token"]
         client.headers["Authorization"] = "Bearer " + token
@@ -76,6 +77,9 @@ def test_flow(tmp_path, monkeypatch):
             assert post(f"evaluations/{other['id']}/decision",
                         dict(outcome=outcome, reason="Below confirmed minimum"))["officer"] == "officer"
         assert client.get("/api/audit/verify").json()["valid"]
+        journal = client.get("/api/workspace").json()["events"]
+        assert [e["payload"]["outcome"] for e in journal if e["action"]=="decision"] == [
+            "APPROVE", "REJECT", "CLARIFY"]
         with pytest.raises(DBAPIError), db.transaction(app.state.engine) as c:
             c.execute(update(db.events).where(db.events.c.subject == first["id"]).values(actor="test"))
         if not os.getenv("TEST_DATABASE_URL"):

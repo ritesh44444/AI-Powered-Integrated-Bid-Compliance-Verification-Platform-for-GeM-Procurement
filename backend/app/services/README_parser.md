@@ -21,7 +21,7 @@ Unreadable input produces warnings, not exceptions. Types are in `API.md` and `a
 | GSTN, PAN_MCA21, UDYAM, EPFO, ESIC, DIGILOCKER | Reference matching `DEMO-[A-Z0-9-]+`, or `INVALID` if malformed |
 | LOCAL_CONTENT | Number from 0 to 100, or `INVALID` |
 | OEM | Authorization expiry as `YYYY-MM-DD`, or `INVALID` |
-| COMPANY | Name after Bidder Name, Legal Name, Company Name or Name of Enterprise |
+| COMPANY | Name after Bidder, Bidder Name, Legal Name, Company, Company Name or Name of Enterprise |
 | UNREADABLE | Marks a page or document that could not be read |
 
 - Absent evidence, including "Not provided", gives no fact. The engine reports MISSING.
@@ -54,6 +54,8 @@ Regenerate the PDFs from the repository root with `python demo/generate_demo_doc
 | `bid-A.pdf` | Demo Cedar Devices | 100 | 100 | LOW | None |
 | `bid-B.pdf` | Demo River Office | 60 | 95 | HIGH | GSTN and LOCAL_CONTENT FAIL, OEM MISSING |
 | `bid-C.pdf` | Demo Sun Systems | 90 | 90 | MEDIUM | EPFO UNKNOWN (registry unavailable) |
+
+The registry also holds the references used by `demo/generate.py`, the earlier prototype generator. Running that script overwrites `tender.pdf`, `bid-*.pdf` and `conflict-A.pdf` with its simpler versions. `scan.pdf` also comes from it.
 
 The single-file bids and `conflict-A.pdf` serve `tests/test_integrated.py`. `scanned_sample.pdf` is image-only and exercises OCR.
 

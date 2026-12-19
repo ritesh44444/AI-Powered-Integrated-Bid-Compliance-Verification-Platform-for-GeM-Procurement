@@ -141,6 +141,7 @@ def test_encrypted_and_blank_and_long():
     ("OEM authorization follows.\nGST registration certificate\nValid until: 2027-01-31", "OEM", []),
     ("GST registration certificate\nValid until: 2027-01-31", "OEM", []),
     ("Bidder Name: Demo  Cedar Pvt. Ltd.\nSubject: office equipment", "COMPANY", ["Demo Cedar Pvt. Ltd."]),
+    ("Company: Demo Cedar Devices\nSubject: office equipment", "COMPANY", ["Demo Cedar Devices"]),
     ("OEM Company Name: Demo Printers\nSubject: office equipment", "COMPANY", []),
 ])
 def test_bid_extraction(text, name, expected):
@@ -163,7 +164,22 @@ def test_partial_tender():
 
 @pytest.mark.parametrize("text,expected", [
     ("1. A 30% advance is paid. Local content must be not less than 40 per cent.", 40),
+    ("Minimum local content: 45%, weight 15, critical", 45),
     ("1. Local content of 60% or more is required from every bidder.", 60),
     ("1. Local content: Class-I at least 50%, Class-II at least 20% is required.", 50)])
 def test_thresholds(text, expected):
     assert tender(text)[0]["LOCAL_CONTENT"]["expected_value"] == expected
+
+
+@pytest.mark.parametrize("letter,company,percent,oem,expected", [
+    ("A", "Demo Cedar Devices", 65, True, (100, 100, "LOW")),
+    ("B", "Demo River Office", 35, False, (60, 95, "HIGH")),
+    ("C", "Demo Sun Systems", 70, True, (90, 90, "MEDIUM"))])
+def test_prototype_layout(letter, company, percent, oem, expected):
+    """Documents in the style of demo/generate.py also work."""
+    lines = ["Company: " + company] + [f"{key}: DEMO-{key}-{letter}" for key in
+             ("GSTN", "PAN", "UDYAM", "EPFO", "ESIC", "DIGILOCKER")] + [f"Local content: {percent}%"]
+    if oem:
+        lines.append("OEM authorization valid until 2030-12-31")
+    result = summarize(evaluate(company, "2026-12-19", demo_rules()["rules"], bid("\n".join(lines))["facts"]))
+    assert (result["score"], result["coverage"], result["risk"]) == expected
