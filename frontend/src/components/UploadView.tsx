@@ -1,12 +1,26 @@
 import {useState} from 'react'
+import {CloudUpload, FileCheck2, Check, LoaderCircle} from 'lucide-react'
 import {useWorkspace} from '../context/WorkspaceContext'
 import {request,upload} from '../services/complianceApi'
 import type {Rule,Fact,Evaluation} from '../contracts'
 
-const panel='space-y-4 rounded-lg border border-slate-200 bg-white p-5'
+const panel='intake-panel paper space-y-5'
 const input='block rounded-md border border-slate-300 px-3 py-2 mt-1 w-full text-sm'
-const button='bg-blue-900 text-white text-sm font-medium rounded-md px-4 py-2 disabled:opacity-50 cursor-pointer'
+const button='action'
 type Packet={document_id:string,facts:Fact[],warnings:string[],name:string}
+
+function DocumentPicker({multiple=false}:{multiple?:boolean}){
+  const [names,setNames]=useState<string[]>([])
+  const [over,hover]=useState(false)
+  return <label className={'picker'+(over?' over':'')}>
+    {names.length?<FileCheck2 size={26}/>:<CloudUpload size={28}/>}
+    <strong>{multiple?'Bidder PDFs':'Tender PDF'}</strong>
+    <span>{names.length?names.join(' · '):'Drop '+(multiple?'files':'a file')+' here or click to browse'}</span>
+    <input type="file" aria-label={multiple?'Bidder PDFs':'Tender PDF'} name="pdf" accept=".pdf" multiple={multiple} required
+      onDragEnter={()=>hover(true)} onDragLeave={()=>hover(false)} onDrop={()=>hover(false)}
+      onChange={e=>setNames(Array.from(e.target.files??[],f=>f.name))}/>
+  </label>
+}
 
 export function UploadView(){
   const {activeTender,tenders,setActiveTenderId,refreshWorkspace,openEvidence,activeTenderBidders}=useWorkspace()
@@ -27,17 +41,22 @@ export function UploadView(){
   function update(i:number,patch:Partial<Rule>){
     edit(rules.map((r,index)=>i===index?{...r,...patch}:r))
   }
-  return <fieldset disabled={busy} className="space-y-5 min-w-0 text-sm">
+  const step=creating?0:review?1:packets.length?3:2
+  return <fieldset disabled={busy} className="intake min-w-0 text-sm">
     <h1 className="font-display text-2xl font-bold">Upload tender and bids</h1>
     <p>Fictional PDFs only · 5 MiB and 12 pages per file · All registry checks are simulated.</p>
-    <div className="flex flex-wrap gap-3 items-end">
+    <ol className="progress-steps">{['Tender','Requirements','Bidder','Verification'].map((label,i)=>
+      <li key={label} data-state={step===i?'here':step>i?'done':'next'} aria-current={step===i?'step':undefined}>
+        <i>{step>i?<Check size={15}/>:i+1}</i>{label}
+      </li>)}</ol>
+    {(tenders.length>0)&&<div className="flex flex-wrap gap-3 items-end mb-5">
       <label className="grow">Tender<select className={input} value={creating?'':activeTender?.id} onChange={e=>{
         const t=tenders.find(x=>x.id===e.target.value)
         reset();create(!t)
         if(t){setActiveTenderId(t.id);edit(t.rules);setReview(!t.confirmed)}
       }}><option value="">New tender</option>{tenders.map(t=><option key={t.id} value={t.id}>{t.title} · {t.gem_bid_id}</option>)}</select></label>
       {!creating&&<button className={button} onClick={()=>{reset();create(true)}}>New tender</button>}
-    </div>
+    </div>}
     {creating?<form className={panel} onSubmit={e=>{
       e.preventDefault();const form=new FormData(e.currentTarget)
       run(async()=>{
@@ -48,7 +67,7 @@ export function UploadView(){
     }}>
       <label className="block">Tender title<input required className={input} name="title" defaultValue="Office equipment procurement"/></label>
       <label className="block">Evaluation date<input className={input} type="date" required value={day} onChange={e=>date(e.target.value)}/></label>
-      <label className="block">Tender PDF<input className={input} type="file" name="pdf" required accept=".pdf"/></label>
+      <DocumentPicker/>
       <button className={button}>Extract tender rules</button>
     </form>:review?<section className={panel}>
       <h2 className="font-semibold text-base">Confirm tender requirements</h2>
@@ -66,7 +85,7 @@ export function UploadView(){
         await refreshWorkspace();setReview(false)
       })}>Confirm rules</button>
     </section>:<>
-      <div className="flex gap-4">{rules.length} rules confirmed
+      <div className="flex gap-4 mb-4">{rules.length} rules confirmed
         <button className="text-blue-900 underline" onClick={()=>setReview(true)}>Review rules</button></div>
       <form className={panel} onSubmit={e=>{
         e.preventDefault();const form=e.currentTarget;const files=new FormData(form).getAll('pdf') as File[]
@@ -81,7 +100,7 @@ export function UploadView(){
         })
       }}>
         <label className="block">Company name<input className={input} required placeholder="Demo Cedar Devices" readOnly={!!bid} value={company} onChange={e=>setCompany(e.target.value)}/></label>
-        <label className="block">Bidder PDFs<input className={input} required multiple type="file" name="pdf" accept=".pdf"/></label>
+        <DocumentPicker key={packets.length} multiple/>
         <button className={button}>Extract evidence</button>
         {bid&&<button className="ml-4 underline" type="button" onClick={reset}>New bidder</button>}
       </form>
@@ -96,7 +115,7 @@ export function UploadView(){
       })}>Run verification</button>
       {!!activeTenderBidders.length&&<p>To rerun a previous evaluation, open its Evidence Viewer.</p>}
     </>}
-    {busy&&<p role="status">Processing…</p>}
-    {error&&<p role="alert" className="text-red-700">{error}</p>}
+    {busy&&<p role="status" className="processing"><LoaderCircle className="animate-spin" size={18}/>Processing documents…</p>}
+    {error&&<p role="alert" className="mt-4 rounded-lg bg-red-50 text-red-700 p-3">{error}</p>}
   </fieldset>
 }

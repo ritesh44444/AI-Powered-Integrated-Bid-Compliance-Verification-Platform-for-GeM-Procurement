@@ -2,7 +2,7 @@ import { request } from '../services/complianceApi';
 import React, { useMemo, useState } from 'react';
 import { Code2, FileText } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { computeTokenDiff, formatDateTime, formatINR } from '../utils/hash';
+import { formatDateTime } from '../utils/hash';
 import { CheckStatusText, DecisionText, RiskText } from './StatusText';
 
 export const EvidenceViewer: React.FC = () => {
@@ -16,6 +16,14 @@ export const EvidenceViewer: React.FC = () => {
     openDecisionModal, refreshWorkspace, openEvidence, pushToast,
   } = useWorkspace();
 
+  React.useEffect(()=>{
+    const current=document.querySelector<HTMLElement>('.evidence-screen aside button[aria-pressed=true]')
+    if(current && window.matchMedia('(max-width:1023px)').matches){
+      const list=current.closest('ul')
+      if(list)list.scrollLeft=current.offsetLeft-list.clientWidth/2+current.offsetWidth/2
+    }
+  },[selectedCheckCode,selectedBidder?.id])
+  const [rerunning,setRerunning]=useState(false)
   const [showRawJson, setShowRawJson] = useState(false);
 
   const tender = useMemo(
@@ -35,12 +43,7 @@ export const EvidenceViewer: React.FC = () => {
     );
   }, [selectedBidder, selectedCheckCode]);
 
-  const diff = useMemo(() => {
-    if (!activeCheck) return null;
-    return computeTokenDiff(activeCheck.extracted_value, activeCheck.verified_value);
-  }, [activeCheck]);
-
-  if (!selectedBidder || !activeCheck || !diff) {
+  if (!selectedBidder || !activeCheck) {
     return (
       <div className="bg-white border border-[#E2E8F0] rounded-lg p-12 text-center">
         <p className="text-sm font-medium text-[#0F172A]">No bidder selected</p>
@@ -54,20 +57,20 @@ export const EvidenceViewer: React.FC = () => {
   const agreedJson = activeCheck.raw;
 
   return (
-    <div className="space-y-6">
+    <div className="evidence-screen space-y-6">
       {/* Header Controls */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-            Side-by-Side Evidence Viewer
+            Evidence viewer
           </h1>
           <p className="text-sm text-[#475569] mt-1">
-            Inspect extracted PDF/OCR field values directly alongside simulated registry records and tender requirements.
+            Compare each finding with its source.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3 shrink-0">
-          <div className="min-w-[240px]">
+        <div className="evidence-tools flex flex-wrap items-end gap-3">
+          <div className="max-w-full min-w-0">
             <label htmlFor="evidence-bidder" className="block text-xs font-medium text-[#64748B] mb-1">
               Bidder Submission
             </label>
@@ -92,13 +95,14 @@ export const EvidenceViewer: React.FC = () => {
             </select>
           </div>
 
-          <button className="text-sm text-blue-900 underline" onClick={async()=>{
+          <button className="outline-action bg-white" disabled={rerunning} onClick={async()=>{
+            setRerunning(true)
             try{
               const result=await request<{id:string}>('/bidders/'+selectedBidder.bidder_id+'/verify',{})
               await refreshWorkspace()
               openEvidence(result.id)
-            }catch(e){pushToast({kind:'error',title:String(e)})}
-          }}>Rerun verification</button>
+            }catch(e){pushToast({kind:'error',title:String(e)})}finally{setRerunning(false)}
+          }}>{rerunning?'Verifying…':'Rerun verification'}</button>
           <button
             type="button" disabled={selectedBidder.decision_status!=='PENDING'}
             onClick={() => openDecisionModal(selectedBidder.id)}
@@ -164,6 +168,7 @@ export const EvidenceViewer: React.FC = () => {
                 <li key={chk.id}>
                   <button
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => setSelectedCheckCode(chk.check)}
                     className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       selected
@@ -172,9 +177,9 @@ export const EvidenceViewer: React.FC = () => {
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="font-mono text-xs font-semibold truncate">{chk.check}</p>
+                      <p className="text-xs font-semibold">{chk.label}</p>
                       <p className="text-[11px] text-[#64748B] truncate mt-0.5">
-                        {chk.clause_ref} · w:{chk.weight}
+                        {chk.weight} pts{chk.raw.rule.critical?" · Critical":""}
                       </p>
                     </div>
                     <CheckStatusText status={chk.status} compact />
@@ -186,7 +191,7 @@ export const EvidenceViewer: React.FC = () => {
         </aside>
 
         {/* Right Side-by-Side Document + Field Diff */}
-        <div className="lg:col-span-9 space-y-5">
+        <div key={activeCheck.id} className="check-panel lg:col-span-9 space-y-5">
           {/* Diff Comparison Card */}
           <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
@@ -211,7 +216,7 @@ export const EvidenceViewer: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#CBD5E1] rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Code2 className="w-3.5 h-3.5" />
-                <span>{showRawJson ? 'Hide JSON' : 'Contract JSON'}</span>
+                <span>{showRawJson ? 'Hide JSON' : 'Check data'}</span>
               </button>
             </div>
 
@@ -237,18 +242,7 @@ export const EvidenceViewer: React.FC = () => {
                   Extracted Value (Uploaded Document)
                 </p>
                 <div className="font-mono text-[14px] leading-relaxed text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3.5 py-3 break-words">
-                  {diff.extractedTokens.map((tok, i) => (
-                    <span
-                      key={i}
-                      className={
-                        tok.changed
-                          ? 'bg-[#FEE2E2] text-[#991B1B] px-0.5 rounded-xs font-medium'
-                          : undefined
-                      }
-                    >
-                      {tok.text}
-                    </span>
-                  ))}
+                  {activeCheck.extracted_value}
                 </div>
                 <p className="text-xs text-[#64748B]">
                   Source: <span className="font-mono">{activeCheck.document_name}</span> · Page{' '}
@@ -261,18 +255,7 @@ export const EvidenceViewer: React.FC = () => {
                   Verified Value ({activeCheck.simulated ? 'Simulated Connector' : 'Tender rule'})
                 </p>
                 <div className="font-mono text-[14px] leading-relaxed text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3.5 py-3 break-words">
-                  {diff.verifiedTokens.map((tok, i) => (
-                    <span
-                      key={i}
-                      className={
-                        tok.changed
-                          ? 'bg-[#DCFCE7] text-[#166534] px-0.5 rounded-xs font-medium'
-                          : undefined
-                      }
-                    >
-                      {tok.text}
-                    </span>
-                  ))}
+                  {activeCheck.verified_value}
                 </div>
                 <p className="text-xs text-[#64748B]">
                   {activeCheck.verified_source_note}
@@ -323,7 +306,7 @@ export const EvidenceViewer: React.FC = () => {
                   <span>
                     Provenance:{' '}
                     {activeCheck.simulated
-                      ? 'Mock connector response (simulated: true)'
+                      ? 'Simulated registry'
                       : 'Confirmed tender rules'}
                   </span>
                 </div>

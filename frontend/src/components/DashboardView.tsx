@@ -1,391 +1,118 @@
-import React, { useMemo } from 'react';
-import { ArrowRight, ChevronRight } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
-import { formatINRCompact, formatShortDate } from '../utils/hash';
-import { summarizeChecks } from '../utils/scoring';
-import { DecisionText, RiskText } from './StatusText';
+import {ArrowRight, ArrowUpRight, Files, ClipboardCheck, ChartNoAxesCombined, ShieldAlert, FileText, ScanLine, Scale, Upload, CheckCheck, ChevronRight} from 'lucide-react'
+import {useWorkspace} from '../context/WorkspaceContext'
+import {formatShortDate} from '../utils/hash'
+import {RiskText} from './StatusText'
+import {Seal} from './Brand'
+import type {BidderSubmission} from '../types/compliance'
 
-export const DashboardView: React.FC = () => {
-  const {
-    tenders,
-    bidders,
-    audit,
-    setActiveView,
-    openComparison,
-    openEvidence,
-    openDecisionModal,
-  } = useWorkspace();
+const steps=[
+  {icon:FileText,title:'Upload a tender',text:'Check the extracted clauses and confirm the scoring rules.'},
+  {icon:ScanLine,title:'Verify bidder evidence',text:'Compare declarations against the tender and six simulated registries.'},
+  {icon:Scale,title:'Record your decision',text:'Review flagged checks and sign with a reason in the audit trail.'},
+]
 
-  const metrics = useMemo(() => {
-    const totalBidders = bidders.length;
-    const avgScore = totalBidders
-      ? Math.round(bidders.reduce((sum, b) => sum + b.compliance_score, 0) / totalBidders)
-      : 0;
-    const pendingReview = bidders.filter(
-      (b) => b.decision_status === 'PENDING'
-    ).length;
-    const highRiskCount = bidders.filter(
-      (b) => b.risk_level === 'HIGH' || b.risk_level === 'CRITICAL'
-    ).length;
-    const totalValue = tenders.reduce((sum, t) => sum + t.rules.length, 0);
-
-    const riskCounts = {
-      LOW: bidders.filter((b) => b.risk_level === 'LOW').length,
-      MEDIUM: bidders.filter((b) => b.risk_level === 'MEDIUM').length,
-      HIGH: bidders.filter((b) => b.risk_level === 'HIGH').length,
-      CRITICAL: bidders.filter((b) => b.risk_level === 'CRITICAL').length,
-    };
-
-    return { totalBidders, avgScore, pendingReview, highRiskCount, totalValue, riskCounts };
-  }, [bidders, tenders]);
-
-  const reviewQueue = useMemo(
-    () =>
-      [...bidders]
-        .filter((b) => b.decision_status === 'PENDING')
-        .sort((a, b) => a.compliance_score - b.compliance_score),
-    [bidders]
-  );
-
-  const checkHealth = useMemo(() => {
-    const totals = new Map<string, { code: string; pass: number; warn: number; fail: number; total: number }>();
-    for (const bidder of bidders) {
-      for (const chk of bidder.checks) {
-        const entry = totals.get(chk.check) ?? {
-          code: chk.check,
-          pass: 0,
-          warn: 0,
-          fail: 0,
-          total: 0,
-        };
-        entry.total += 1;
-        if (chk.status === 'PASS') entry.pass += 1;
-        else if (chk.status === 'MISSING' || chk.status === 'UNKNOWN') entry.warn += 1;
-        else if (chk.status === 'FAIL') entry.fail += 1;
-        totals.set(chk.check, entry);
-      }
-    }
-    return Array.from(totals.values());
-  }, [bidders]);
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] text-balance">
-            Bid compliance workspace
-          </h1>
-          <p className="text-sm text-[#475569] mt-1">
-            Tender-specific verification, mismatch evidence, and auditable officer decisions across active tenders.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-[#64748B] whitespace-nowrap shrink-0">
-          <span className="tabular-nums font-mono">{tenders.length} tenders</span>
-          <span aria-hidden="true">·</span>
-          <span className="tabular-nums font-mono">{audit.length} audit entries</span>
-        </div>
-      </div>
-
-      {/* Primary KPI Strip */}
-      <section
-        aria-label="Key procurement metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 bg-white border border-[#E2E8F0] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0]"
-      >
-        <div className="p-5">
-          <p className="text-xs font-medium text-[#64748B]">Tender requirements</p>
-          <p className="font-mono text-2xl font-semibold text-[#0F172A] tabular-nums mt-2">
-            {metrics.totalValue}
-          </p>
-          <p className="text-xs text-[#64748B] mt-1.5 tabular-nums">
-            Across {tenders.length} GeM bid packages
-          </p>
-        </div>
-        <div className="p-5">
-          <p className="text-xs font-medium text-[#64748B]">Average compliance score</p>
-          <p className="font-mono text-2xl font-semibold text-[#0F172A] tabular-nums mt-2">
-            {metrics.avgScore}
-            <span className="text-sm font-normal text-[#64748B]"> / 100</span>
-          </p>
-          <p className="text-xs text-[#64748B] mt-1.5 tabular-nums">
-            Mean across {metrics.totalBidders} submitted bids
-          </p>
-        </div>
-        <div className="p-5">
-          <p className="text-xs font-medium text-[#64748B]">Awaiting officer decision</p>
-          <p className="font-mono text-2xl font-semibold text-[#B45309] tabular-nums mt-2">
-            {metrics.pendingReview}
-          </p>
-          <p className="text-xs text-[#64748B] mt-1.5">
-            Unsigned evaluations
-          </p>
-        </div>
-        <div className="p-5">
-          <p className="text-xs font-medium text-[#64748B]">High-risk evaluations</p>
-          <p className="font-mono text-2xl font-semibold text-[#B91C1C] tabular-nums mt-2">
-            {metrics.highRiskCount}
-          </p>
-          <p className="text-xs text-[#64748B] mt-1.5">
-            Critical flags or score below 60
-          </p>
-        </div>
-      </section>
-
-      {/* Main Split: Active Tenders + Risk Breakdown */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-        <section className="xl:col-span-2 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0]">
-            <div>
-              <h2 className="font-display font-semibold text-[15px] text-[#0F172A]">
-                Tender workspace
-              </h2>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                Select any tender to inspect its multi-bidder compliance matrix.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveView('comparison')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>Compare all</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-medium text-[#64748B]">
-                  <th className="py-2.5 px-5">Tender ID & Title</th>
-                  <th className="py-2.5 px-4 text-right whitespace-nowrap">Rules</th>
-                  <th className="py-2.5 px-4 text-right whitespace-nowrap">Bids</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Evaluation date</th>
-                  <th className="py-2.5 px-5 text-right whitespace-nowrap">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                {tenders.map((tender) => {
-                  const tBidders = bidders.filter((b) => b.tender_id === tender.id);
-                  const flagged = tBidders.filter(
-                    (b) => b.risk_level === 'HIGH' || b.risk_level === 'CRITICAL'
-                  ).length;
-                  return (
-                    <tr
-                      key={tender.id}
-                      onClick={() => openComparison(tender.id)}
-                      className="hover:bg-[#F8FAFC] transition-colors cursor-pointer"
-                    >
-                      <td className="py-3.5 px-5 min-w-[260px]">
-                        <div className="font-medium text-[13.5px] text-[#0F172A] leading-snug">
-                          {tender.title}
-                        </div>
-                        <div className="text-xs text-[#64748B] mt-0.5 flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono tabular-nums">{tender.gem_bid_id}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{tender.confirmed?'Confirmed':'Draft'}</span>
-                          {flagged > 0 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-[#B91C1C] font-medium tabular-nums">
-                                {flagged} flagged
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-[13px] text-[#0F172A] tabular-nums whitespace-nowrap">
-                        {tender.rules.length}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-[13px] text-[#334155] tabular-nums whitespace-nowrap">
-                        {tBidders.length}
-                      </td>
-                      <td className="py-3.5 px-4 text-[13px] text-[#475569] tabular-nums whitespace-nowrap">
-                        {formatShortDate(tender.closing_date)}
-                      </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A]">
-                          <span>Inspect</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Statutory Check Pass Rate */}
-        <section className="bg-white border border-[#E2E8F0] rounded-lg p-5 space-y-4">
-          <div>
-            <h2 className="font-display font-semibold text-[15px] text-[#0F172A]">
-              Tender check breakdown
-            </h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Pass, unresolved, and failure counts across all evaluated bids.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            {checkHealth.map((item) => {
-              const passPct = item.total ? (item.pass / item.total) * 100 : 0;
-              const warnPct = item.total ? (item.warn / item.total) * 100 : 0;
-              const failPct = item.total ? (item.fail / item.total) * 100 : 0;
-              return (
-                <div key={item.code} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-medium text-[#0F172A]">
-                      {item.code}
-                    </span>
-                    <span className="font-mono text-[#64748B] tabular-nums">
-                      {item.pass} pass · {item.warn} unresolved · {item.fail} fail
-                    </span>
-                  </div>
-                  <div className="h-2 w-full bg-[#F1F5F9] rounded-sm overflow-hidden flex">
-                    {passPct > 0 && (
-                      <div
-                        className="h-full bg-[#15803D]"
-                        style={{ width: `${passPct}%` }}
-                      />
-                    )}
-                    {warnPct > 0 && (
-                      <div
-                        className="h-full bg-[#D97706]"
-                        style={{ width: `${warnPct}%` }}
-                      />
-                    )}
-                    {failPct > 0 && (
-                      <div
-                        className="h-full bg-[#DC2626]"
-                        style={{ width: `${failPct}%` }}
-                      />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="pt-3 border-t border-[#E2E8F0] grid grid-cols-2 gap-y-2 text-xs">
-            <div className="text-[#475569]">
-              Low risk: <span className="font-mono font-medium text-[#15803D] tabular-nums">{metrics.riskCounts.LOW}</span>
-            </div>
-            <div className="text-[#475569]">
-              Medium risk: <span className="font-mono font-medium text-[#B45309] tabular-nums">{metrics.riskCounts.MEDIUM}</span>
-            </div>
-            <div className="text-[#475569]">
-              High risk: <span className="font-mono font-medium text-[#B91C1C] tabular-nums">{metrics.riskCounts.HIGH}</span>
-            </div>
-            <div className="text-[#475569]">
-              Critical risk: <span className="font-mono font-medium text-[#7F1D1D] tabular-nums">{metrics.riskCounts.CRITICAL}</span>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Pending Review Queue */}
-      <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0]">
-          <div>
-            <h2 className="font-display font-semibold text-[15px] text-[#0F172A]">
-              Pending Officer Review Queue
-            </h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Prioritized by lowest compliance score so discrepancies are addressed first.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveView('approvals')}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span>Open approvals</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {reviewQueue.length === 0 ? (
-          <div className="px-5 py-10 text-center">
-            <p className="text-sm font-medium text-[#0F172A]">No pending reviews</p>
-            <p className="text-xs text-[#64748B] mt-1">
-              Upload a new bidder package to run verification.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-medium text-[#64748B]">
-                  <th className="py-2.5 px-5">Bidder</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Risk</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Checks</th>
-                  <th className="py-2.5 px-4 text-right whitespace-nowrap">Score</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-5 text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                {reviewQueue.map((bidder) => {
-                  const summary = summarizeChecks(bidder.checks);
-                  const tender = tenders.find((t) => t.id === bidder.tender_id);
-                  const firstFail = bidder.checks.find((c) => c.status === 'FAIL');
-                  return (
-                    <tr key={bidder.id} className="hover:bg-[#F8FAFC] transition-colors">
-                      <td className="py-3 px-5 min-w-[230px]">
-                        <div className="font-medium text-[13.5px] text-[#0F172A]">
-                          {bidder.company_name}
-                        </div>
-                        <div className="text-xs text-[#64748B] mt-0.5 flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono">{tender?.gem_bid_id ?? bidder.tender_id}</span>
-                          {firstFail && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-[#B91C1C]">
-                                {firstFail.check}: {firstFail.reason}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <RiskText level={bidder.risk_level} />
-                      </td>
-                      <td className="py-3 px-4 font-mono text-xs text-[#475569] tabular-nums whitespace-nowrap">
-                        {summary.pass}P · {summary.missing} missing · {summary.unknown} unknown · {summary.fail}F
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono text-[13.5px] font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
-                        {bidder.compliance_score}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <DecisionText status={bidder.decision_status} />
-                      </td>
-                      <td className="py-3 px-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => openEvidence(bidder.id, firstFail?.check)}
-                            className="text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer"
-                          >
-                            Evidence
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openDecisionModal(bidder.id)}
-                            className="text-xs font-medium text-[#334155] hover:text-[#0F172A] cursor-pointer"
-                          >
-                            Decide
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+function RiskChart({items}:{items:BidderSubmission[]}){
+  const groups=[
+    {name:'Low',color:'#16ac89',count:items.filter(x=>x.risk_level==='LOW').length},
+    {name:'Medium',color:'#f5ae43',count:items.filter(x=>x.risk_level==='MEDIUM').length},
+    {name:'High',color:'#ef6170',count:items.filter(x=>['HIGH','CRITICAL'].includes(x.risk_level)).length},
+  ]
+  const total=groups.reduce((sum,g)=>sum+g.count,0)
+  const gap=groups.filter(g=>g.count).length>1?1:0
+  return <section className="paper distribution">
+    <h2>Risk distribution</h2>
+    <div className="donut">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="50" stroke="#eff2f8"/>
+        {groups.map((g,i)=>g.count>0&&<circle key={g.name} cx="60" cy="60" r="50" stroke={g.color}
+          pathLength="100" strokeDasharray={Math.max(.1,100*g.count/total-gap)+' 100'}
+          strokeDashoffset={-100*groups.slice(0,i).reduce((sum,x)=>sum+x.count,0)/total}/>)}
+      </svg>
+      <div><b>{total}</b><small>{total===1?'Evaluation':'Evaluations'}</small></div>
     </div>
-  );
-};
+    {groups.map(g=><div key={g.name} className="legend"><i style={{background:g.color}}/>{g.name} risk
+      <b>{g.count}</b><span>{total?Math.round(g.count*100/total)+'%':'—'}</span></div>)}
+  </section>
+}
+
+export function DashboardView(){
+  const {tenders,bidders,audit,setActiveView,setActiveTenderId,openComparison,openEvidence,openDecisionModal}=useWorkspace()
+  const queue=bidders.filter(b=>b.decision_status==='PENDING').sort((a,b)=>a.compliance_score-b.compliance_score)
+  const scored=bidders.filter(b=>b.compliance_score!=null)
+  const average=scored.length?Math.round(scored.reduce((sum,b)=>sum+b.compliance_score,0)/scored.length)+'%':'—'
+  const metrics=[
+    {icon:Files,label:'Tenders',value:tenders.length,tone:'blue',note:tenders.filter(t=>t.confirmed).length+' confirmed'},
+    {icon:ChartNoAxesCombined,label:'Average score',value:average,tone:'green',note:scored.length===1?'1 evaluation':scored.length+' evaluations'},
+    {icon:ClipboardCheck,label:'Pending review',value:queue.length,tone:'gold',note:'Unsigned'},
+    {icon:ShieldAlert,label:'High risk',value:bidders.filter(b=>['HIGH','CRITICAL'].includes(b.risk_level)).length,tone:'red',note:'Flagged for review'},
+  ]
+  const checks=bidders.flatMap(b=>b.checks).filter(c=>c.status!=='NOT_APPLICABLE')
+  const labels=[...new Set(checks.map(c=>c.label))]
+  return <div className="overview">
+    <div className="title-line">
+      <div><h1>Bid compliance</h1>
+      <p>{tenders.length?'Review tender activity, bidder risk and outstanding decisions.':'Start your first evaluation with a fictional tender PDF.'}</p></div>
+      {!!audit.length&&<button className="text-link" onClick={()=>setActiveView('audit')}>{audit.length} audit events <ArrowUpRight size={15}/></button>}
+    </div>
+    {!tenders.length?<div className="onboard">
+      <section className="intro">
+        <div><small>Officer workspace</small><h2>Start a bid review</h2>
+        <p>Upload your tender to extract requirements, set weights and check bidder documents.</p>
+        <button className="action" onClick={()=>setActiveView('upload')}><Upload size={17}/>Upload tender</button></div>
+        <Seal/>
+      </section>
+      <h2>How it works</h2>
+      <div className="steps">{steps.map(({icon:Icon,title,text},i)=><article key={title} className="paper">
+        <div><i className={'square '+['blue','green','gold'][i]}><Icon size={21}/></i><small>0{i+1}</small></div>
+        <h3>{title}</h3><p>{text}</p>
+      </article>)}</div>
+    </div>:<>
+      <section className="metrics">{metrics.map(({icon:Icon,label,value,tone,note})=>
+        <article key={label} className="paper"><div><i className={'square '+tone}><Icon size={19}/></i>{label}</div>
+          <strong>{value}</strong> <small>{note}</small>
+        </article>)}</section>
+      <div className="dashboard-grid">
+        <div className="dashboard-left">
+          <section className="paper">
+            <div className="section-title"><h2>Review queue <sup>{queue.length}</sup></h2>
+              <button className="text-link" onClick={()=>setActiveView('approvals')}>Approvals <ArrowRight size={15}/></button></div>
+            {!queue.length&&<div className="all-clear"><CheckCheck size={23}/>{bidders.length?'All evaluations reviewed':'Upload bidder documents to begin verification.'}</div>}
+            {queue.map(b=>{
+              const flagged=b.checks.filter(c=>['FAIL','MISSING','UNKNOWN'].includes(c.status))
+              const first=flagged[0]
+              return <div className="review-line" key={b.id}>
+                <button className="bid-name" onClick={()=>openEvidence(b.id,first?.check)} title="Inspect evidence">
+                  <span>{b.company_name}</span>
+                  <small>{first?first.label+' · '+first.status.toLowerCase()+(flagged.length>1?' +'+(flagged.length-1):''):b.risk_level==='N/A'?'No applicable checks':'All applicable checks passed'}</small>
+                </button>
+                <RiskText level={b.risk_level}/>
+                <div className="score">{b.compliance_score==null?'—':b.compliance_score+'%'}<small>{b.provisional?'Provisional':'Score'}</small></div>
+                <button className="outline-action" onClick={()=>openDecisionModal(b.id)}>Review <ChevronRight size={14}/></button>
+              </div>
+            })}
+          </section>
+          <section className="paper">
+            <div className="section-title"><h2>Tenders</h2><button className="text-link" onClick={()=>setActiveView('upload')}>Upload <Upload size={15}/></button></div>
+            {tenders.map(t=><button key={t.id} className="tender-line" onClick={()=>{setActiveTenderId(t.id);t.confirmed?openComparison(t.id):setActiveView('upload')}}>
+              <FileText size={19}/><div><strong>{t.title}</strong><small>{t.gem_bid_id} · {formatShortDate(t.closing_date)} · {t.confirmed?t.rules.length+' rules':'Draft'}</small></div>
+              <span>{bidders.filter(b=>b.tender_id===t.id).length} evaluated</span><ChevronRight size={16}/>
+            </button>)}
+          </section>
+        </div>
+        <RiskChart items={bidders}/>
+      </div>
+      {!!labels.length&&<section className="paper">
+        <div className="section-title"><h2>Check outcomes</h2><small>Pass rate by requirement</small></div>
+        <div className="outcomes">{labels.map(label=>{
+          const group=checks.filter(c=>c.label===label)
+          const passed=group.filter(c=>c.status==='PASS').length
+          return <div key={label}><div>{label}<span>{passed} / {group.length} passed</span></div>
+            <div className="track">{['PASS','FAIL','MISSING','UNKNOWN'].map(status=>{
+              const count=group.filter(c=>c.status===status).length
+              return <i key={status} data-status={status} title={count+' '+status.toLowerCase()} style={{width:100*count/group.length+'%'}}/>
+            })}</div></div>
+        })}</div>
+      </section>}
+    </>}
+  </div>
+}

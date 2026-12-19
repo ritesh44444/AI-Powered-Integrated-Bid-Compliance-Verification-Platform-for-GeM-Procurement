@@ -1,3 +1,4 @@
+import {Brand} from './Brand'
 import React from 'react';
 import {
   CheckSquare,
@@ -6,8 +7,8 @@ import {
   History,
   LayoutDashboard,
   Presentation,
-  Server,
-  ShieldCheck,
+  LogOut,
+  UserRound,
   Upload,
   X,
 } from 'lucide-react';
@@ -43,97 +44,26 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   };
 
   const content = (
-    <div className="flex flex-col h-full bg-white border-r border-[#E2E8F0] w-[248px] shrink-0">
-      <div className="flex items-center justify-between h-16 px-5 border-b border-[#E2E8F0] shrink-0">
-        <button
-          type="button"
-          onClick={() => handleSelect('dashboard')}
-          className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <span className="flex items-center justify-center w-8 h-8 rounded-md bg-[#1E3A8A] text-white shrink-0">
-            <ShieldCheck className="w-4 h-4" />
-          </span>
-          <span className="font-display font-bold text-[15px] tracking-tight text-[#0F172A]">
-            BidVerify AI
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          aria-label="Close navigation"
-          className="lg:hidden p-1.5 text-[#475569] hover:text-[#0F172A] rounded-md cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+    <div className="rail">
+      <div className="rail-head">
+        <button onClick={()=>handleSelect('dashboard')}><Brand/></button>
+        <button className="lg:hidden" aria-label="Close navigation" onClick={onCloseMobile}><X size={19}/></button>
       </div>
-
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Primary navigation">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeView === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelect(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md text-[13.5px] font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                active
-                  ? 'bg-[#EFF6FF] text-[#1E3A8A]'
-                  : 'text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 truncate">
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    active ? 'text-[#1E3A8A]' : 'text-[#64748B]'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.id === 'approvals' && pendingReviewCount > 0 && (
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    active ? 'text-[#1E3A8A]' : 'text-[#64748B]'
-                  }`}
-                >
-                  {pendingReviewCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav aria-label="Primary navigation">
+        {NAV_ITEMS.map(({id,label,icon:Icon})=><React.Fragment key={id}>
+          {id==='dashboard'&&<small>Workspace</small>}
+          {id==='approvals'&&<small>Review</small>}
+          {id==='deck'&&<small>Presentation</small>}
+          <button onClick={()=>handleSelect(id)} aria-current={activeView===id?'page':undefined}>
+            <Icon className="size-[18px]"/>{label}
+            {id==='approvals'&&pendingReviewCount>0&&<b>{pendingReviewCount}</b>}
+          </button>
+        </React.Fragment>)}
       </nav>
-
-      <div className="p-3 border-t border-[#E2E8F0] space-y-2 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            onCloseMobile();
-            window.location.reload();
-          }}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] transition-colors text-left cursor-pointer"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <Server className="w-3.5 h-3.5 text-[#475569] shrink-0" />
-            <span className="text-xs font-medium text-[#334155] truncate">
-              FastAPI
-            </span>
-          </span>
-          <span className="text-[11px] font-medium text-[#1E3A8A] whitespace-nowrap shrink-0">
-            Sign out
-          </span>
-        </button>
-
-        <div className="flex items-center gap-2.5 px-2 pt-1">
-          <div className="w-8 h-8 rounded-md bg-[#E2E8F0] text-[#0F172A] flex items-center justify-center text-xs font-semibold shrink-0">
-            BV
-          </div>
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium text-[#0F172A] truncate">Demo officer</p>
-            <p className="text-xs text-[#64748B] truncate">Procurement Officer</p>
-          </div>
-        </div>
+      <div className="rail-foot">
+        <i><UserRound size={18}/></i>
+        <div>Demo officer<small>Procurement officer</small></div>
+        <button aria-label="Sign out" title="Sign out" onClick={()=>location.reload()}><LogOut size={17}/></button>
       </div>
     </div>
   );

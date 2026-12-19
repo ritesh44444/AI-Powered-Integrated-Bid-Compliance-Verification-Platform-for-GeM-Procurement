@@ -1,11 +1,11 @@
 import React from 'react';
-import { Menu, Upload } from 'lucide-react';
+import { Menu, Upload, FlaskConical } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { NavView } from '../types/compliance';
 
 const VIEW_LABELS: Record<NavView, string> = {
-  dashboard: 'Compliance Overview',
-  upload: 'Upload Tender & Bids',
+  dashboard: 'Dashboard',
+  upload: 'Document intake',
   comparison: 'Bidder Comparison',
   evidence: 'Document Evidence',
   approvals: 'Officer Approvals',
@@ -30,7 +30,7 @@ export const TopBar: React.FC<{ onOpenMobile: () => void }> = ({ onOpenMobile })
 
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0">
           <span className="hidden sm:inline text-[#64748B] whitespace-nowrap shrink-0">
-            BidVerify AI
+            Workspace
           </span>
           <span className="hidden sm:inline text-[#CBD5E1]" aria-hidden="true">
             /
@@ -53,14 +53,15 @@ export const TopBar: React.FC<{ onOpenMobile: () => void }> = ({ onOpenMobile })
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
+        <span className="simulation" title="Fictional demo. All government verification services are simulated."><FlaskConical size={14}/><span>Simulated checks</span></span>
         {activeView !== 'upload' && (
           <button
             type="button"
             onClick={() => setActiveView('upload')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1E3A8A] hover:bg-[#1E40AF] text-white text-[13px] font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Upload Bid Package" className="action"
           >
             <Upload className="w-3.5 h-3.5 shrink-0" />
-            <span>Upload Bid Package</span>
+            <span>Upload<span className="hidden sm:inline"> bid package</span></span>
           </button>
         )}
       </div>

@@ -21,6 +21,7 @@ const WorkspaceShell: React.FC = () => {
   const { activeView, loading } = useWorkspace();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  React.useEffect(()=>{window.scrollTo(0,0)},[activeView]);
   const renderView = () => {
     if (loading) {
       return (
@@ -57,7 +58,7 @@ const WorkspaceShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F172A]">
+    <div className="workspace min-h-screen flex">
       <Sidebar
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
@@ -65,8 +66,8 @@ const WorkspaceShell: React.FC = () => {
 
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar onOpenMobile={() => setMobileNavOpen(true)} />
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-          <p className="mb-4 text-xs text-blue-900">Fictional procurement demo · All government verification services are simulated.</p>
+        <main key={activeView} className="view flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+
           {renderView()}
         </main>
       </div>

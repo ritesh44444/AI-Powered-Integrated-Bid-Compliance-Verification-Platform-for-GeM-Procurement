@@ -41,6 +41,7 @@ export const ComparisonView: React.FC = () => {
     setActiveView,
   } = useWorkspace();
 
+  const columns=CHECK_COLUMNS.filter(key=>activeTenderBidders.some(b=>b.checks.some(c=>c.check===key)))
   const [query, setQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState<'ALL' | RiskLevel>('ALL');
   const [sortBy, setSortBy] = useState<SortKey>('score');
@@ -86,10 +87,10 @@ export const ComparisonView: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-            Bidder Comparison Matrix
+            Bidder comparison
           </h1>
           <p className="text-sm text-[#475569] mt-1">
-            Click any check cell to open side-by-side OCR and registry evidence for that clause.
+            Select a check to inspect its source and verification result.
           </p>
         </div>
 
@@ -146,7 +147,7 @@ export const ComparisonView: React.FC = () => {
           role="group"
           aria-label="Filter by risk level"
         >
-          {(['ALL', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((level) => {
+          {(['ALL', 'LOW', 'MEDIUM', 'HIGH'] as const).map((level) => {
             const active = riskFilter === level;
             const label = level === 'ALL' ? 'All Risks' : level.charAt(0) + level.slice(1).toLowerCase();
             return (
@@ -199,10 +200,10 @@ export const ComparisonView: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="matrix w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-medium text-[#64748B]">
-                  <th className="py-3 px-4 min-w-[220px]">
+                  <th className="py-3 px-4">
                     <button
                       type="button"
                       onClick={() => toggleSort('name')}
@@ -233,7 +234,7 @@ export const ComparisonView: React.FC = () => {
                       <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
-                  {CHECK_COLUMNS.map((col) => (
+                  {columns.map((col) => (
                     <th key={col} className="py-3 px-2.5 text-center whitespace-nowrap font-mono text-[11px]">
                       {SHORT_HEADERS[col]}
                     </th>
@@ -268,7 +269,7 @@ export const ComparisonView: React.FC = () => {
                     <td className="py-3.5 px-3 text-right font-mono text-[13px] text-[#334155] tabular-nums whitespace-nowrap">
                       {bidder.coverage}%
                     </td>
-                    {CHECK_COLUMNS.map((col) => {
+                    {columns.map((col) => {
                       const check = bidder.checks.find((c) => c.check === col);
                       return (
                         <td key={col} className="py-3.5 px-2.5 text-center whitespace-nowrap">
@@ -276,7 +277,9 @@ export const ComparisonView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openEvidence(bidder.id, check.check)}
-                              title={`${check.check}: ${check.reason}`}
+                              aria-label={bidder.company_name+' · '+check.label+' · '+check.status}
+                              data-check={check.status}
+                              title={check.label+' · '+check.status+' · '+check.reason}
                               className="px-1.5 py-1 rounded hover:bg-[#E2E8F0]/60 transition-colors cursor-pointer"
                             >
                               <CheckStatusText status={check.status} compact />
@@ -294,9 +297,9 @@ export const ComparisonView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => bidder.decision_status==='PENDING'?openDecisionModal(bidder.id):openEvidence(bidder.id)}
-                        className="text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer"
+                        className="outline-action"
                       >
-                        Review
+                        {bidder.decision_status==="PENDING"?"Review":"View"}
                       </button>
                     </td>
                   </tr>
@@ -307,9 +310,10 @@ export const ComparisonView: React.FC = () => {
         )}
       </section>
 
-      <p className="text-xs text-[#64748B]">
-        Tender checks reflect simulated government connectors (GSTN, Udyam, PAN/MCA21, EPFO, ESIC, DigiLocker) formatted using the agreed team verification schema.
-      </p>
+      <div className="matrix-key">
+        {(['PASS','FAIL','MISSING','UNKNOWN','NOT_APPLICABLE'] as const).map(status=>
+          <CheckStatusText key={status} status={status} compact/>)}
+      </div>
     </div>
   );
 };

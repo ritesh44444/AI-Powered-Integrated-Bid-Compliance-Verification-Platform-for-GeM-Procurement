@@ -1,3 +1,4 @@
+import {Login} from '../components/Login'
 import React,{createContext,useContext,useState} from 'react'
 import {loadWorkspace,login,request} from '../services/complianceApi'
 import type {DecisionStatus,IntegrityCheckResult,NavView,ToastMessage} from '../types/compliance'
@@ -61,22 +62,9 @@ const Context=createContext<ReturnType<typeof useSession>|null>(null)
 export const useWorkspace=()=>useContext(Context)!
 export function WorkspaceProvider({children}:{children:React.ReactNode}){
   const session=useSession()
-  const [busy,setBusy]=useState(false)
-  const [error,setError]=useState('')
-  if(!session.workspace)return <main className="min-h-screen grid place-items-center bg-slate-100">
-    <form className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-5 w-full max-w-sm"
-      onSubmit={async event=>{
-        event.preventDefault(); setBusy(true)
-        const password=String(new FormData(event.currentTarget).get('password'))
-        try{await login(password);await session.refreshWorkspace()}
-        catch(e){setError((e as Error).message)}finally{setBusy(false)}
-      }}>
-      <h1 className="font-display font-bold text-2xl text-blue-900">BidVerify AI</h1>
-      <p className="text-sm">Procurement officer sign-in</p>
-      <label className="block text-sm">Officer password<input className="border border-slate-300 w-full rounded p-2 mt-1" autoFocus type="password" required name="password"/></label>
-      {error&&<p role="alert" className="text-red-700">{error}</p>}
-      <button disabled={busy} className="rounded bg-blue-900 text-white p-2 w-full">{busy?'Signing in…':'Sign in'}</button>
-      <p className="text-xs text-slate-500">CH-09 · Fictional documents only. All government checks are simulated.</p>
-    </form></main>
+  if(!session.workspace) return <Login signIn={async password=>{
+    await login(password)
+    await session.refreshWorkspace()
+  }}/>
   return <Context.Provider value={session}>{children}</Context.Provider>
 }

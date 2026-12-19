@@ -51,7 +51,7 @@ export const RiskText: React.FC<{ level: RiskLevel }> = ({ level }) => {
     CRITICAL: { color: 'text-[#7F1D1D] font-semibold', label: 'Critical risk' },
   };
   return (
-    <span className={`text-xs font-medium whitespace-nowrap shrink-0 ${cfg[level].color}`}>
+    <span data-risk={level} className={`text-xs font-medium whitespace-nowrap shrink-0 ${cfg[level].color}`}>
       {cfg[level].label}
     </span>
   );
