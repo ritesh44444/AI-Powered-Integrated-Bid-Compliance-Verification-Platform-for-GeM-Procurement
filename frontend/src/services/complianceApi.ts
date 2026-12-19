@@ -14,14 +14,19 @@ export async function request<T>(path: string, body?: unknown, method=body===und
   // A host that is still starting answers with an HTML page instead of JSON.
   const data=await response.json().catch(()=>{throw Error(`The server is starting or busy (${response.status}). Wait a minute and try again.`)})
   if(!response.ok){
-    if(response.status===401 && token) window.location.reload()
+    if(response.status===401 && token && !path.startsWith('/auth/')) window.location.reload()
     throw Error(typeof data.detail==='string'?data.detail:'Check the submitted fields and try again.')
   }
   return data
 }
 
-export async function login(username:string,password:string){
-  token=(await request<{access_token:string}>('/auth/login',{username,password})).access_token
+export async function authenticate(username:string,password:string,registrationCode?:string){
+  const path=registrationCode===undefined?'/auth/login':'/auth/register'
+  const session=await request<{access_token:string,username:string}>(path,{
+    username,password,registration_code:registrationCode
+  })
+  token=session.access_token
+  return session.username
 }
 
 /** Re-reads the existing workspace route as text so number formatting survives hashing. */

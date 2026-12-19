@@ -1,6 +1,6 @@
 import {Login} from '../components/Login'
 import React,{createContext,useContext,useEffect,useState} from 'react'
-import {loadWorkspace,locateBreak,login,request} from '../services/complianceApi'
+import {authenticate,loadWorkspace,locateBreak,request} from '../services/complianceApi'
 import type {DecisionStatus,IntegrityCheckResult,NavView,ToastMessage} from '../types/compliance'
 
 type WorkspaceNavigation={
@@ -102,9 +102,8 @@ const Context=createContext<ReturnType<typeof useSession>|null>(null)
 export const useWorkspace=()=>useContext(Context)!
 export function WorkspaceProvider({children}:{children:React.ReactNode}){
   const session=useSession()
-  if(!session.workspace) return <Login signIn={async (username,password)=>{
-    await login(username,password)
-    session.setUsername(username)
+  if(!session.workspace) return <Login signIn={async (username,password,registrationCode)=>{
+    session.setUsername(await authenticate(username,password,registrationCode))
     await session.refreshWorkspace()
   }}/>
   return <Context.Provider value={session}>{children}</Context.Provider>

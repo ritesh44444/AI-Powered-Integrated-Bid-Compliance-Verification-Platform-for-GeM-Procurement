@@ -10,12 +10,11 @@ From backend/ with Python 3.12, in bash or zsh:
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-export OFFICER_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
 python -m pytest -q
-python -m uvicorn app.main:app --reload
+ALLOW_LOCAL_OFFICER_REGISTRATION=1 python -m uvicorn app.main:app --host 127.0.0.1 --reload
 ~~~
 
-Set your own private temporary password instead of generating one if preferred. To see the generated value locally use `printenv OFFICER_PASSWORD` in the same shell before starting Uvicorn. Do not share it in Git. Sign in as `officer` at POST /api/auth/login. Open http://127.0.0.1:8000/docs and enter the returned token under Authorize. The demo uses one officer and in-memory four-hour bearer sessions. A process restart expires sessions. Use one worker.
+Create an account in the portal or at POST /api/auth/register and reuse your chosen credentials at POST /api/auth/login. Open http://127.0.0.1:8000/docs and enter the returned token under Authorize. Officers have separate accounts in one shared workspace. The database stores salted Argon2id hashes. Four-hour bearer sessions live in memory and expire when the server restarts. Use one worker. Existing setups can still authenticate their configured legacy account if `OFFICER_PASSWORD` is set.
 
 Default SQLite data lives in bidverify.db. Set DATABASE_URL to a PostgreSQL 14+ URL before startup for persistent deployment. SQLAlchemy creates the schema and triggers at startup. Use a dedicated database and role with schema creation rights. Only point TEST_DATABASE_URL at a disposable test database. Tests write records there.
 
@@ -35,12 +34,12 @@ The second bid has a GSTN mismatch, a 35% declaration and missing OEM authorizat
 
 ## Storage and limits
 
-The two tables are audit_events and audit_head. The immutable event sequence stores tender data, document digests and extraction evidence, confirmed rules, bidder records, attempts, checks, evaluation snapshots and decisions. Original PDF bytes are discarded. A PostgreSQL row lock or SQLite immediate transaction serializes writers. Each event includes the previous hash and a SHA-256 digest of canonical JSON. Verification checks content, ordering and the saved head. Database triggers reject updates and deletes. A privileged database owner could rewrite the chain and head. This is tamper-evident and suited to small demos. No independent external anchor or production identity provider is included.
+The officer_accounts table stores usernames and password hashes. The audit_events and audit_head tables hold the immutable event sequence with tender data, document digests and extraction evidence, confirmed rules, bidder records, attempts, checks, evaluation snapshots and decisions. Original PDF bytes are discarded. A PostgreSQL row lock or SQLite immediate transaction serializes writers. Each event includes the previous hash and a SHA-256 digest of canonical JSON. Verification checks content, ordering and the saved head. Database triggers reject updates and deletes. A privileged database owner could rewrite the chain and head. This is tamper-evident and suited to small demos. No independent external anchor or production identity provider is included.
 
 The MVP uses fictional references only. All registry adapters are simulated. DigiLocker checks the active demo reference and company only. No live consent or document signature verification is performed.
 
 ## Deployment
 
-From the integrated repository root build with `docker build -t bidverify .`. Pass a private PostgreSQL DATABASE_URL and OFFICER_PASSWORD via environment variables. The image builds React, installs English Tesseract and serves the UI and FastAPI together. Use render.yaml as a Render Blueprint after merging into the deployment branch. Set the officer password privately and verify the region and plan are available. Check /api/health, then repeat uploads, decision, retrieval after restart and audit verification before presenting a public URL. Health checks only establish process availability.
+From the integrated repository root build with `docker build -t bidverify .`. Set a private PostgreSQL `DATABASE_URL` and set `OFFICER_REGISTRATION_CODE` while enrolling officers on the shared site. Remove the code to close registration. The image builds React, installs English Tesseract and serves the UI and FastAPI together. Use render.yaml as a Render Blueprint after merging into the deployment branch. Check /api/health, then repeat uploads, decision, retrieval after restart and audit verification before presenting a public URL. Health checks only establish process availability.
 
 OpenAI Codex assisted with implementation, tests and documentation. The service uses FastAPI, Pydantic, Uvicorn, SQLAlchemy, psycopg and Python hashlib. Tests use pytest and HTTPX. Parser integration uses PyMuPDF and pytesseract.

@@ -1,12 +1,14 @@
 # e-Anupalan • MVP contract v1
 
-All routes below use /api. JSON unless specified. IDs are strings. Errors use detail (string or FastAPI validation array). Bearer token required except login and health. Only fictional DEMO- identifiers. All registry calls are simulated.
+All routes below use /api. JSON unless specified. IDs are strings. Errors use detail (string or FastAPI validation array). A bearer token is required except on health, login and registration routes. Only fictional DEMO- identifiers. All registry calls are simulated.
 
 | Method and path | Input | Success |
 |---|---|---|
 | GET /health | — | {status:"ok"} |
 | GET /workspace | — | {events: ordered, authenticated audit events with subject IDs and snapshots} |
-| POST /auth/login | {username,password} | {access_token,token_type:"bearer"} |
+| GET /auth/registration | — | {mode:"disabled" or "local" or "code"} |
+| POST /auth/register | {username,password,registration_code?} | {access_token,token_type:"bearer",username} |
+| POST /auth/login | {username,password} | {access_token,token_type:"bearer",username} |
 | POST /auth/logout | {} | {ok:true} |
 | POST /tenders | {title,evaluation_date:"YYYY-MM-DD"} | {id,reference} |
 | POST /tenders/{id}/documents | multipart file (PDF) | {document_id,rules:Rule[],warnings:string[]} |

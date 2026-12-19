@@ -19,6 +19,9 @@ events = Table("audit_events", schema,
     Column("event_hash", String, nullable=False))
 head = Table("audit_head", schema, Column("id", Integer, primary_key=True),
              Column("number", Integer), Column("digest", String))
+accounts = Table("officer_accounts", schema,
+    Column("username", String(40), primary_key=True),
+    Column("password_hash", String(256), nullable=False))
 ZERO = "0" * 64
 
 

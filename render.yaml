@@ -8,5 +8,5 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: OFFICER_PASSWORD
+      - key: OFFICER_REGISTRATION_CODE
         sync: false

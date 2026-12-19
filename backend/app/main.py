@@ -3,16 +3,14 @@ from datetime import date
 import hashlib
 import os
 from pathlib import Path
-import secrets
-from time import monotonic
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, UploadFile
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
-from . import db, schemas
+from . import auth, db, schemas
+from .auth import Actor
 from .services.compliance import evaluate
 from .services.scoring import summarize
 
@@ -33,12 +31,8 @@ async def lifespan(app):
 
 
 app = FastAPI(title="e-Anupalan • simulated verification", lifespan=lifespan)
+app.include_router(auth.router)
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
-
-
-class Login(BaseModel):
-    username: str
-    password: str
 
 
 class Tender(BaseModel):
@@ -78,33 +72,6 @@ def latest(c, subject, action):
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
-
-
-@app.post("/api/auth/login")
-def login(data: Login):
-    secret = os.getenv("OFFICER_PASSWORD")
-    if not secret:
-        raise HTTPException(503, "Set OFFICER_PASSWORD before login")
-    if data.username != os.getenv("OFFICER_USERNAME", "officer") or not secrets.compare_digest(data.password.encode(), secret.encode()):
-        raise HTTPException(401, "Invalid login")
-    token = secrets.token_urlsafe(32)
-    app.state.sessions[token] = monotonic() + 14400
-    return dict(access_token=token, token_type="bearer")
-
-
-def officer(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
-    if app.state.sessions.get(auth.credentials, 0) <= monotonic():
-        raise HTTPException(401, "Sign in again")
-    return os.getenv("OFFICER_USERNAME", "officer")
-
-
-@app.post("/api/auth/logout")
-def logout(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
-    app.state.sessions.pop(auth.credentials, None)
-    return {"ok": True}
-
-
-Actor = Annotated[str, Depends(officer)]
 
 
 @app.post("/api/tenders")

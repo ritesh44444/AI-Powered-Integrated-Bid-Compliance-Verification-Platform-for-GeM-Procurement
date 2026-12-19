@@ -15,12 +15,10 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python -m pytest -q
-export OFFICER_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
-printenv OFFICER_PASSWORD
-SERVE_UI=1 python -m uvicorn app.main:app --port 8000
+ALLOW_LOCAL_OFFICER_REGISTRATION=1 SERVE_UI=1 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ~~~
 
-Open http://127.0.0.1:8000 and sign in as `officer` with the generated password. Set `OFFICER_USERNAME` to change this single account before starting the server. For frontend hot reloading run npm run dev in frontend/ in another terminal. Vite proxies /api to port 8000. SQLite is the local default. Set DATABASE_URL for PostgreSQL. See [backend setup and deployment](backend/README.md) and [API contract](API.md).
+Open http://127.0.0.1:8000, select **Register** and choose your username and password. The local setup above enables registration over loopback. Set `OFFICER_REGISTRATION_CODE` for a shared deployment and give it privately to the officers who should be able to register. For frontend hot reloading run npm run dev in frontend/ in another terminal. Vite proxies /api to port 8000. SQLite is the local default. Set DATABASE_URL for PostgreSQL. See [backend setup and deployment](backend/README.md) and [API contract](API.md).
 
 ## Reviewing submissions
 
@@ -47,6 +45,6 @@ For inconsistent evidence upload [conflict-A.pdf](demo/conflict-A.pdf) alongside
 
 Score is passing weight divided by applicable weight, multiplied by 100. Coverage counts both passes and failures. Missing and unavailable evidence earn no credit. Unresolved critical checks make the score provisional. Risk follows [plan section 5](plan.md). The UI reads persisted server evaluations and never substitutes local scores if the API fails.
 
-The integrated parser uses English TF-IDF clause matching, keyword boosts and pattern matching with PyMuPDF and Tesseract. Confidence is heuristic. The shared simulated registry adapter uses fictional records. DigiLocker checks a reference and company only. The audit chain is tamper-evident against ordinary modifications. A database administrator could rewrite it. The workspace reads the full event history and uses a single demo officer, suitable for small demos.
+The integrated parser uses English TF-IDF clause matching, keyword boosts and pattern matching with PyMuPDF and Tesseract. Confidence is heuristic. The shared simulated registry adapter uses fictional records. DigiLocker checks a reference and company only. The audit chain is tamper-evident against ordinary modifications. A database administrator could rewrite it. The workspace reads the full event history. Registered officers share the workspace and each action records the signed-in username.
 
 Claude Code assisted with the document module. Frontend visual redesign (frontend/) generated with Claude Code, reviewed by P3. OpenAI Codex assisted with implementation, integration, tests and documentation. Libraries include React, TypeScript, Vite, Tailwind CSS, Lucide, FastAPI, Uvicorn, SQLAlchemy, Pydantic, psycopg, PyMuPDF, Pillow, pytesseract, scikit-learn, ReportLab, pytest and HTTPX.

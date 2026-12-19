@@ -16,4 +16,4 @@ COPY backend/app ./app
 COPY --from=ui /build/dist /srv/frontend/dist
 USER officerapp
 EXPOSE 8000
-CMD ["sh","-c","test -n \"$OFFICER_PASSWORD\" && test -n \"$DATABASE_URL\" || { echo 'Set OFFICER_PASSWORD and DATABASE_URL'; exit 1; }; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]
+CMD ["sh","-c","test -n \"$DATABASE_URL\" || { echo 'Set DATABASE_URL'; exit 1; }; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]
