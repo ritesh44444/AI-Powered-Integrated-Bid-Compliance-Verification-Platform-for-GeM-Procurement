@@ -1,16 +1,7 @@
-export type CheckCode =
-  | 'GSTN'
-  | 'UDYAM'
-  | 'PAN_MCA21'
-  | 'EPFO'
-  | 'ESIC'
-  | 'DIGILOCKER'
-  | 'MII_CONTENT'
-  | 'EMD';
+import type { Rule, Check } from '../contracts'
+export type CheckStatus = Check['status']
 
-export type CheckStatus = 'PASS' | 'FAIL' | 'WARN' | 'PENDING';
-
-export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | 'N/A';
 
 export type DecisionStatus =
   | 'PENDING'
@@ -25,7 +16,7 @@ export type AuditEventType =
   | 'VERIFICATION_RUN'
   | 'MISMATCH_FLAGGED'
   | 'OFFICER_DECISION'
-  | 'CHAIN_VERIFIED';
+  | 'CHECK' | 'ATTEMPT' | 'CREATED' | 'RULES' | 'ABORTED';
 
 export type DataSourceMode = 'api' | 'fallback';
 
@@ -38,20 +29,14 @@ export type NavView =
   | 'audit'
   | 'deck';
 
-/**
- * Agreed cross-team verification contract shared by Member 2 (OCR/Connectors),
- * Member 1 (FastAPI Compliance Engine), and Member 3 (Frontend).
- */
-export interface AgreedCheckPayload {
-  check: CheckCode | string;
-  status: CheckStatus;
-  reason: string;
-  extracted_value: string;
-  verified_value: string;
-  simulated: boolean;
-}
-
-export interface VerificationCheck extends AgreedCheckPayload {
+export interface VerificationCheck {
+  raw: Check
+  check: string
+  status: CheckStatus
+  reason: string
+  extracted_value: string
+  verified_value: string
+  simulated: boolean
   id: string;
   label: string;
   weight: number;
@@ -64,38 +49,14 @@ export interface VerificationCheck extends AgreedCheckPayload {
   checked_at: string;
 }
 
-export interface EligibilityRequirement {
-  code: CheckCode;
-  label: string;
-  weight: number;
-  mandatory: boolean;
-  clause_ref: string;
-  description: string;
-}
-
 export interface Tender {
-  id: string;
-  gem_bid_id: string;
-  title: string;
-  department: string;
-  ministry: string;
-  category: string;
-  estimated_value_inr: number;
-  closing_date: string;
-  document_name: string;
-  status: 'EVALUATING' | 'UNDER_REVIEW' | 'COMPLETED';
-  requirements: EligibilityRequirement[];
-  created_at: string;
-}
-
-export interface UploadedDocumentMeta {
-  id: string;
-  name: string;
-  type: string;
-  size_kb: number;
-  pages: number;
-  ocr_method: 'PyMuPDF' | 'Tesseract OCR';
-  uploaded_at: string;
+  id:string
+  gem_bid_id:string
+  title:string
+  closing_date:string
+  rules: Rule[]
+  warnings:string[]
+  confirmed:boolean
 }
 
 export interface BidderSubmission {
@@ -104,24 +65,22 @@ export interface BidderSubmission {
   company_name: string;
   gstin: string;
   pan: string;
-  udyam_number: string | null;
-  bid_value_inr: number;
-  mii_class: 'Class-I' | 'Class-II' | 'Non-Local';
-  mii_percent: number;
-  mse_exempt: boolean;
-  emd_status: 'EXEMPT_MSE' | 'PAID_BG' | 'PAID_ONLINE' | 'MISSING';
-  submitted_at: string;
+  bidder_id:string
+  coverage:number
+  provisional:boolean
+  rules_version:number
   compliance_score: number;
   risk_level: RiskLevel;
   decision_status: DecisionStatus;
   decision_remarks: string;
   decided_by: string | null;
   decided_at: string | null;
-  documents: UploadedDocumentMeta[];
+
   checks: VerificationCheck[];
 }
 
 export interface AuditRecord {
+  raw: unknown
   id: string;
   sequence: number;
   timestamp: string;

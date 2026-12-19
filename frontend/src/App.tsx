@@ -6,7 +6,6 @@
 import React, { useState } from 'react';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuditTimelineView } from './components/AuditTimelineView';
-import { BackendModal } from './components/BackendModal';
 import { ComparisonView } from './components/ComparisonView';
 import { DashboardView } from './components/DashboardView';
 import { DecisionModal } from './components/DecisionModal';
@@ -67,12 +66,12 @@ const WorkspaceShell: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar onOpenMobile={() => setMobileNavOpen(true)} />
         <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+          <p className="mb-4 text-xs text-blue-900">Fictional procurement demo · All government verification services are simulated.</p>
           {renderView()}
         </main>
       </div>
 
       <DecisionModal />
-      <BackendModal />
       <ToastContainer />
     </div>
   );

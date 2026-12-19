@@ -1,3 +1,4 @@
+import { request } from '../services/complianceApi';
 import React, { useMemo, useState } from 'react';
 import { Code2, FileText } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -12,7 +13,7 @@ export const EvidenceViewer: React.FC = () => {
     setSelectedBidderId,
     selectedCheckCode,
     setSelectedCheckCode,
-    openDecisionModal,
+    openDecisionModal, refreshWorkspace, openEvidence, pushToast,
   } = useWorkspace();
 
   const [showRawJson, setShowRawJson] = useState(false);
@@ -50,14 +51,7 @@ export const EvidenceViewer: React.FC = () => {
     );
   }
 
-  const agreedJson = {
-    check: activeCheck.check,
-    status: activeCheck.status,
-    reason: activeCheck.reason,
-    extracted_value: activeCheck.extracted_value,
-    verified_value: activeCheck.verified_value,
-    simulated: activeCheck.simulated,
-  };
+  const agreedJson = activeCheck.raw;
 
   return (
     <div className="space-y-6">
@@ -68,7 +62,7 @@ export const EvidenceViewer: React.FC = () => {
             Side-by-Side Evidence Viewer
           </h1>
           <p className="text-sm text-[#475569] mt-1">
-            Inspect extracted PDF/OCR field values directly alongside government registry verification records.
+            Inspect extracted PDF/OCR field values directly alongside simulated registry records and tender requirements.
           </p>
         </div>
 
@@ -92,18 +86,25 @@ export const EvidenceViewer: React.FC = () => {
             >
               {bidders.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.company_name} ({b.compliance_score}/100)
+                  {b.company_name} ({b.compliance_score}/100) · {b.id.slice(0,6)}
                 </option>
               ))}
             </select>
           </div>
 
+          <button className="text-sm text-blue-900 underline" onClick={async()=>{
+            try{
+              const result=await request<{id:string}>('/bidders/'+selectedBidder.bidder_id+'/verify',{})
+              await refreshWorkspace()
+              openEvidence(result.id)
+            }catch(e){pushToast({kind:'error',title:String(e)})}
+          }}>Rerun verification</button>
           <button
-            type="button"
+            type="button" disabled={selectedBidder.decision_status!=='PENDING'}
             onClick={() => openDecisionModal(selectedBidder.id)}
             className="px-4 py-2 rounded-md bg-[#1E3A8A] hover:bg-[#1E40AF] text-white text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Record Officer Decision
+            {selectedBidder.decision_status==='PENDING'?'Record Officer Decision':'Decision signed'}
           </button>
         </div>
       </div>
@@ -125,7 +126,7 @@ export const EvidenceViewer: React.FC = () => {
             <span aria-hidden="true">·</span>
             <span>PAN {selectedBidder.pan}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">Quote {formatINR(selectedBidder.bid_value_inr)}</span>
+            <span className="tabular-nums">Coverage {selectedBidder.coverage}% · {selectedBidder.provisional?"Provisional":"Rules v"+selectedBidder.rules_version}</span>
           </p>
         </div>
 
@@ -153,7 +154,7 @@ export const EvidenceViewer: React.FC = () => {
         <aside className="lg:col-span-3 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
             <p className="text-xs font-semibold text-[#334155]">
-              Statutory Checks ({selectedBidder.checks.length})
+              Tender checks ({selectedBidder.checks.length})
             </p>
           </div>
           <ul className="divide-y divide-[#E2E8F0]">
@@ -219,7 +220,7 @@ export const EvidenceViewer: React.FC = () => {
               className={`px-5 py-3 border-b border-[#E2E8F0] text-[13px] ${
                 activeCheck.status === 'FAIL'
                   ? 'bg-[#FEF2F2] text-[#7F1D1D]'
-                  : activeCheck.status === 'WARN'
+                  : ['MISSING','UNKNOWN'].includes(activeCheck.status)
                   ? 'bg-[#FFFBEB] text-[#92400E]'
                   : activeCheck.status === 'PASS'
                   ? 'bg-[#F0FDF4] text-[#14532D]'
@@ -251,13 +252,13 @@ export const EvidenceViewer: React.FC = () => {
                 </div>
                 <p className="text-xs text-[#64748B]">
                   Source: <span className="font-mono">{activeCheck.document_name}</span> · Page{' '}
-                  <span className="font-mono tabular-nums">{activeCheck.page_number}</span>
+                  <span className="font-mono tabular-nums">{activeCheck.page_number??'—'}</span>
                 </p>
               </div>
 
               <div className="p-5 space-y-2">
                 <p className="text-[11px] font-medium text-[#64748B]">
-                  Verified Value ({activeCheck.simulated ? 'Simulated Connector' : 'Authoritative Registry'})
+                  Verified Value ({activeCheck.simulated ? 'Simulated Connector' : 'Tender rule'})
                 </p>
                 <div className="font-mono text-[14px] leading-relaxed text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3.5 py-3 break-words">
                   {diff.verifiedTokens.map((tok, i) => (
@@ -282,7 +283,7 @@ export const EvidenceViewer: React.FC = () => {
             {showRawJson && (
               <div className="border-t border-[#E2E8F0] bg-[#0F172A] p-4 overflow-x-auto">
                 <p className="text-[11px] font-mono text-[#94A3B8] mb-2">
-                  Agreed Member 2 → Member 1 → Member 3 JSON Schema
+                  API check and source evidence
                 </p>
                 <pre className="font-mono text-xs text-[#F8FAFC] leading-relaxed">
                   {JSON.stringify(agreedJson, null, 2)}
@@ -301,7 +302,7 @@ export const EvidenceViewer: React.FC = () => {
                 </span>
               </div>
               <span className="text-xs text-[#64748B] font-mono tabular-nums whitespace-nowrap shrink-0">
-                Page {activeCheck.page_number} · Verified {formatDateTime(activeCheck.checked_at)}
+                Page {activeCheck.page_number??'—'} · Checked {formatDateTime(activeCheck.checked_at)}
               </span>
             </div>
 
@@ -317,13 +318,13 @@ export const EvidenceViewer: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[#64748B]">
                   <span>
                     Engine:{' '}
-                    {selectedBidder.documents[0]?.ocr_method ?? 'PyMuPDF'}
+                    {activeCheck.raw.evidence[0]?.extraction_method ?? 'No evidence'}
                   </span>
                   <span>
                     Provenance:{' '}
                     {activeCheck.simulated
                       ? 'Mock connector response (simulated: true)'
-                      : 'Live government API'}
+                      : 'Confirmed tender rules'}
                   </span>
                 </div>
               </div>

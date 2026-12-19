@@ -17,7 +17,7 @@ const EVENT_LABELS: Record<AuditEventType, string> = {
   VERIFICATION_RUN: 'Verification Run',
   MISMATCH_FLAGGED: 'Mismatch Flagged',
   OFFICER_DECISION: 'Officer Decision',
-  CHAIN_VERIFIED: 'Chain Verified',
+  CHECK:'Requirement check', ATTEMPT:'Verification attempt', RULES:'Confirmed rules', CREATED:'Created', ABORTED:'Aborted',
 };
 
 export const AuditTimelineView: React.FC = () => {
@@ -71,13 +71,13 @@ export const AuditTimelineView: React.FC = () => {
   };
 
   const handleExport = () => {
-    const blob = new Blob([JSON.stringify(audit, null, 2)], {
+    const blob = new Blob([JSON.stringify(audit.map(item=>item.raw), null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gem-comply-audit-chain-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `bidverify-audit-chain-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     pushToast({ kind: 'success', title: 'Exported audit chain JSON' });
@@ -134,7 +134,7 @@ export const AuditTimelineView: React.FC = () => {
             <span>
               {lastIntegrityResult.valid
                 ? `All ${lastIntegrityResult.checkedCount} SHA-256 chain links verified intact with zero mismatches.`
-                : `Hash mismatch detected at sequence #${lastIntegrityResult.brokenAtSequence}.`}
+                : `Audit integrity verification failed.`}
             </span>
           </div>
           <span className="font-mono text-xs tabular-nums whitespace-nowrap shrink-0 opacity-80">

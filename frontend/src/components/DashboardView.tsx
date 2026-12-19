@@ -22,12 +22,12 @@ export const DashboardView: React.FC = () => {
       ? Math.round(bidders.reduce((sum, b) => sum + b.compliance_score, 0) / totalBidders)
       : 0;
     const pendingReview = bidders.filter(
-      (b) => b.decision_status === 'PENDING' || b.decision_status === 'CLARIFICATION'
+      (b) => b.decision_status === 'PENDING'
     ).length;
     const highRiskCount = bidders.filter(
       (b) => b.risk_level === 'HIGH' || b.risk_level === 'CRITICAL'
     ).length;
-    const totalValue = tenders.reduce((sum, t) => sum + t.estimated_value_inr, 0);
+    const totalValue = tenders.reduce((sum, t) => sum + t.rules.length, 0);
 
     const riskCounts = {
       LOW: bidders.filter((b) => b.risk_level === 'LOW').length,
@@ -42,7 +42,7 @@ export const DashboardView: React.FC = () => {
   const reviewQueue = useMemo(
     () =>
       [...bidders]
-        .filter((b) => b.decision_status === 'PENDING' || b.decision_status === 'CLARIFICATION')
+        .filter((b) => b.decision_status === 'PENDING')
         .sort((a, b) => a.compliance_score - b.compliance_score),
     [bidders]
   );
@@ -60,7 +60,7 @@ export const DashboardView: React.FC = () => {
         };
         entry.total += 1;
         if (chk.status === 'PASS') entry.pass += 1;
-        else if (chk.status === 'WARN') entry.warn += 1;
+        else if (chk.status === 'MISSING' || chk.status === 'UNKNOWN') entry.warn += 1;
         else if (chk.status === 'FAIL') entry.fail += 1;
         totals.set(chk.check, entry);
       }
@@ -73,10 +73,10 @@ export const DashboardView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] text-balance">
-            GeM Bid Compliance Workspace
+            Bid compliance workspace
           </h1>
           <p className="text-sm text-[#475569] mt-1">
-            Automated statutory verification, mismatch evidence, and auditable officer decisions across active tenders.
+            Tender-specific verification, mismatch evidence, and auditable officer decisions across active tenders.
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs text-[#64748B] whitespace-nowrap shrink-0">
@@ -92,9 +92,9 @@ export const DashboardView: React.FC = () => {
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 bg-white border border-[#E2E8F0] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0]"
       >
         <div className="p-5">
-          <p className="text-xs font-medium text-[#64748B]">Active tender value</p>
+          <p className="text-xs font-medium text-[#64748B]">Tender requirements</p>
           <p className="font-mono text-2xl font-semibold text-[#0F172A] tabular-nums mt-2">
-            {formatINRCompact(metrics.totalValue)}
+            {metrics.totalValue}
           </p>
           <p className="text-xs text-[#64748B] mt-1.5 tabular-nums">
             Across {tenders.length} GeM bid packages
@@ -107,7 +107,7 @@ export const DashboardView: React.FC = () => {
             <span className="text-sm font-normal text-[#64748B]"> / 100</span>
           </p>
           <p className="text-xs text-[#64748B] mt-1.5 tabular-nums">
-            Weighted across {metrics.totalBidders} submitted bids
+            Mean across {metrics.totalBidders} submitted bids
           </p>
         </div>
         <div className="p-5">
@@ -116,16 +116,16 @@ export const DashboardView: React.FC = () => {
             {metrics.pendingReview}
           </p>
           <p className="text-xs text-[#64748B] mt-1.5">
-            Pending or in clarification
+            Unsigned evaluations
           </p>
         </div>
         <div className="p-5">
-          <p className="text-xs font-medium text-[#64748B]">High / critical risk bids</p>
+          <p className="text-xs font-medium text-[#64748B]">High-risk evaluations</p>
           <p className="font-mono text-2xl font-semibold text-[#B91C1C] tabular-nums mt-2">
             {metrics.highRiskCount}
           </p>
           <p className="text-xs text-[#64748B] mt-1.5">
-            Mandatory statutory mismatch flagged
+            Critical flags or score below 60
           </p>
         </div>
       </section>
@@ -136,7 +136,7 @@ export const DashboardView: React.FC = () => {
           <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0]">
             <div>
               <h2 className="font-display font-semibold text-[15px] text-[#0F172A]">
-                Active GeM Tenders
+                Tender workspace
               </h2>
               <p className="text-xs text-[#64748B] mt-0.5">
                 Select any tender to inspect its multi-bidder compliance matrix.
@@ -157,9 +157,9 @@ export const DashboardView: React.FC = () => {
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-medium text-[#64748B]">
                   <th className="py-2.5 px-5">Tender ID & Title</th>
-                  <th className="py-2.5 px-4 text-right whitespace-nowrap">Est. Value</th>
+                  <th className="py-2.5 px-4 text-right whitespace-nowrap">Rules</th>
                   <th className="py-2.5 px-4 text-right whitespace-nowrap">Bids</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Closing</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap">Evaluation date</th>
                   <th className="py-2.5 px-5 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
@@ -182,7 +182,7 @@ export const DashboardView: React.FC = () => {
                         <div className="text-xs text-[#64748B] mt-0.5 flex flex-wrap items-center gap-1.5">
                           <span className="font-mono tabular-nums">{tender.gem_bid_id}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{tender.department}</span>
+                          <span>{tender.confirmed?'Confirmed':'Draft'}</span>
                           {flagged > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -194,7 +194,7 @@ export const DashboardView: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-[13px] text-[#0F172A] tabular-nums whitespace-nowrap">
-                        {formatINRCompact(tender.estimated_value_inr)}
+                        {tender.rules.length}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-[13px] text-[#334155] tabular-nums whitespace-nowrap">
                         {tBidders.length}
@@ -223,7 +223,7 @@ export const DashboardView: React.FC = () => {
               Statutory Check Breakdown
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">
-              Pass, warning, and failure counts across all evaluated bids.
+              Pass, unresolved, and failure counts across all evaluated bids.
             </p>
           </div>
 
@@ -239,7 +239,7 @@ export const DashboardView: React.FC = () => {
                       {item.code}
                     </span>
                     <span className="font-mono text-[#64748B] tabular-nums">
-                      {item.pass} pass · {item.warn} warn · {item.fail} fail
+                      {item.pass} pass · {item.warn} unresolved · {item.fail} fail
                     </span>
                   </div>
                   <div className="h-2 w-full bg-[#F1F5F9] rounded-sm overflow-hidden flex">
@@ -307,9 +307,9 @@ export const DashboardView: React.FC = () => {
 
         {reviewQueue.length === 0 ? (
           <div className="px-5 py-10 text-center">
-            <p className="text-sm font-medium text-[#0F172A]">All bids have been reviewed</p>
+            <p className="text-sm font-medium text-[#0F172A]">No pending reviews</p>
             <p className="text-xs text-[#64748B] mt-1">
-              Upload a new bidder package to run automated statutory verification.
+              Upload a new bidder package to run verification.
             </p>
           </div>
         ) : (
@@ -352,7 +352,7 @@ export const DashboardView: React.FC = () => {
                         <RiskText level={bidder.risk_level} />
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-[#475569] tabular-nums whitespace-nowrap">
-                        {summary.pass}P · {summary.warn}W · {summary.fail}F
+                        {summary.pass}P · {summary.missing} missing · {summary.unknown} unknown · {summary.fail}F
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-[13.5px] font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
                         {bidder.compliance_score}

@@ -5,6 +5,7 @@ All routes below use /api. JSON unless specified. IDs are strings. Errors use de
 | Method and path | Input | Success |
 |---|---|---|
 | GET /health | — | {status:"ok"} |
+| GET /workspace | — | {events: ordered, authenticated audit events with subject IDs and snapshots} |
 | POST /auth/login | {username,password} | {access_token,token_type:"bearer"} |
 | POST /tenders | {title,evaluation_date:"YYYY-MM-DD"} | {id} |
 | POST /tenders/{id}/documents | multipart file (PDF) | {document_id,rules:Rule[],warnings:string[]} |
@@ -30,8 +31,16 @@ type Evaluation = {id:string,bidder_id:string,rules_version:number,score:number|
 
 ## Integration boundaries
 
-- A owns app/main.py, storage, auth, scoring, audit and deployment. Persist snapshots. Reject verification until confirmation. Never accept a score or officer identity from JSON.
-- B owns app/services/parser.py and rules.py, connectors and demo PDFs. Export parse_tender(pdf: bytes, document_id: str) and parse_bid(pdf: bytes, document_id: str) returning the upload response dictionaries. Export evaluate(company_name, evaluation_date, rules, facts) returning a list of Check dictionaries. A calls summarize(checks). Preserve every registry response for audit.
+- A owns app/main.py, storage, auth, app/services/compliance.py, scoring, audit and deployment. Persist snapshots. Reject verification until confirmation. Never accept a score or officer identity from JSON.
+- B owns app/services/parser.py and rules.py, connectors and demo PDFs. Export parse_tender(pdf: bytes, document_id: str) and parse_bid(pdf: bytes, document_id: str) returning the upload response dictionaries. Member 1 now owns evaluate(company_name, evaluation_date, rules, facts) in compliance.py. Member 2 exports lookup(key, ref) in rules.py returning Check.registry with simulated=true. For FOUND, verified_fields must include company and status (active or inactive). Member 1 calls summarize(checks). Preserve every registry response for audit.
 - C owns frontend. Keep evaluation IDs for comparison and sign-off. Render UNKNOWN separately from MISSING. Only the officer submits outcomes.
 
 Use plan.md section 5 for scoring. Score and coverage are percentages. Absent evidence is MISSING. Unavailable registry or unreadable evidence is UNKNOWN. No applicable weight yields null metrics. A new verification always gets a new ID.
+
+## Backend integration notes
+
+Use field_name equal to the matching Key. Emit numeric percentages for LOCAL_CONTENT, ISO expiry for OEM and DEMO- references for registry evidence. COMPANY holds the declared company name. Mark unreadable pages with UNREADABLE and malformed values with INVALID. Every fact needs page and snippet evidence.
+
+The officer can change weight (1–100), critical, applicable and the local threshold (0–100). Send the complete ordered rule list. A newer tender upload requires fresh confirmation. Reverification creates a new snapshot. One signed decision per snapshot. Save the returned evaluation ID for subsequent retrieval.
+
+A missing parser returns HTTP 503 on uploads. A missing registry module yields UNKNOWN on supplied references. The API process can start independently for contract testing.

@@ -1,419 +1,82 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import {
-  getConfiguredApiBaseUrl,
-  loadWorkspace,
-  resetLocalSnapshot,
-  saveConfiguredApiBaseUrl,
-  submitBidderUpload,
-  submitOfficerDecision,
-  submitTenderUpload,
-  writeLocalSnapshot,
-  type CreateBidderInput,
-  type CreateTenderInput,
-} from '../services/complianceApi';
-import type {
-  AuditRecord,
-  BidderSubmission,
-  DataSourceMode,
-  DecisionStatus,
-  IntegrityCheckResult,
-  NavView,
-  Tender,
-  ToastMessage,
-} from '../types/compliance';
-import { verifyAuditChain } from '../utils/hash';
+import React,{createContext,useContext,useState} from 'react'
+import {loadWorkspace,login,request} from '../services/complianceApi'
+import type {DecisionStatus,IntegrityCheckResult,NavView,ToastMessage} from '../types/compliance'
 
-interface WorkspaceContextValue {
-  loading: boolean;
-  dataSource: DataSourceMode;
-  apiBaseUrl: string;
-  activeView: NavView;
-  setActiveView: (view: NavView) => void;
-  tenders: Tender[];
-  bidders: BidderSubmission[];
-  audit: AuditRecord[];
-  activeTenderId: string;
-  setActiveTenderId: (id: string) => void;
-  activeTender: Tender | null;
-  activeTenderBidders: BidderSubmission[];
-  selectedBidderId: string;
-  setSelectedBidderId: (id: string) => void;
-  selectedBidder: BidderSubmission | null;
-  selectedCheckCode: string;
-  setSelectedCheckCode: (code: string) => void;
-  openEvidence: (bidderId: string, checkCode?: string) => void;
-  openComparison: (tenderId: string) => void;
-  decisionModalBidderId: string | null;
-  openDecisionModal: (bidderId: string) => void;
-  closeDecisionModal: () => void;
-  backendModalOpen: boolean;
-  setBackendModalOpen: (open: boolean) => void;
-  updateApiBaseUrl: (url: string) => Promise<void>;
-  refreshWorkspace: () => Promise<void>;
-  resetDemoData: () => Promise<void>;
-  createTender: (input: CreateTenderInput) => Promise<Tender>;
-  createBidder: (input: CreateBidderInput) => Promise<BidderSubmission>;
-  commitDecision: (
-    bidderId: string,
-    decision: DecisionStatus,
-    remarks: string
-  ) => Promise<void>;
-  runIntegrityVerification: () => Promise<IntegrityCheckResult>;
-  lastIntegrityResult: IntegrityCheckResult | null;
-  toasts: ToastMessage[];
-  dismissToast: (id: string) => void;
-  pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
-  pendingReviewCount: number;
+function useSession(){
+  const [workspace,setWorkspace]=useState<Awaited<ReturnType<typeof loadWorkspace>>>()
+  const [activeView,setActiveView]=useState<NavView>('dashboard')
+  const [activeTenderId,setActiveTenderId]=useState('')
+  const [selectedBidderId,setSelectedBidderId]=useState('')
+  const [selectedCheckCode,setSelectedCheckCode]=useState('')
+  const [decisionModalBidderId,modal]=useState<string|null>(null)
+  const [lastIntegrityResult,proof]=useState<IntegrityCheckResult|null>(null)
+  const [toasts,notify]=useState<ToastMessage[]>([])
+  const {tenders,bidders,audit}=workspace??{tenders:[],bidders:[],audit:[]}
+  const activeTender=tenders.find(t=>t.id===activeTenderId)??tenders[0]
+  const activeTenderBidders=bidders.filter(b=>b.tender_id===activeTender?.id)
+  const selectedBidder=bidders.find(b=>b.id===selectedBidderId)??activeTenderBidders[0]??bidders[0]
+  const dismissToast=(id:string)=>notify(list=>list.filter(x=>x.id!==id))
+  function pushToast(message:Omit<ToastMessage,'id'>){
+    const id=crypto.randomUUID()
+    notify(list=>[...list,{id,...message}])
+    setTimeout(()=>dismissToast(id),4500)
+  }
+  async function refreshWorkspace(){
+    const next=await loadWorkspace()
+    setWorkspace(next);proof(null)
+    return next
+  }
+  function openEvidence(id:string,key?:string){
+    setSelectedBidderId(id);setSelectedCheckCode(key??'')
+    setActiveView('evidence')
+  }
+  function openDecisionModal(id:string){
+    const b=bidders.find(item=>item.id===id)
+    if(b?.decision_status==='PENDING') modal(id)
+    else pushToast({kind:'info',title:'Decision already recorded',detail:'Run a new verification for another review.'})
+  }
+  async function commitDecision(id:string,status:DecisionStatus,reason:string){
+    const outcome=({APPROVED:'APPROVE',REJECTED:'REJECT',CLARIFICATION:'CLARIFY'} as Record<string,string>)[status]
+    await request('/evaluations/'+id+'/decision',{outcome,reason})
+    modal(null)
+    await refreshWorkspace()
+    pushToast({kind:'success',title:'Officer decision recorded'})
+  }
+  async function runIntegrityVerification(){
+    proof(null)
+    try{
+      const result=await request<{valid:boolean,count:number}>('/audit/verify')
+      proof({valid:result.valid,checkedCount:result.count,verifiedAt:new Date().toISOString(),brokenAtSequence:null})
+    }catch(e){pushToast({kind:'error',title:String(e)})}
+  }
+  return {workspace,refreshWorkspace,loading:false,tenders,bidders,audit,activeView,setActiveView,
+    activeTenderId:activeTender?.id??'',setActiveTenderId,activeTender,activeTenderBidders,
+    selectedBidder,setSelectedBidderId,selectedCheckCode,setSelectedCheckCode,
+    openComparison:(id:string)=>{setActiveTenderId(id);setActiveView('comparison')},
+    openEvidence,openDecisionModal,decisionModalBidderId,closeDecisionModal:()=>modal(null),
+    commitDecision,runIntegrityVerification,lastIntegrityResult,toasts,dismissToast,pushToast,
+    pendingReviewCount:bidders.filter(b=>b.decision_status==='PENDING').length}
 }
-
-const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
-
-export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [loading, setLoading] = useState(true);
-  const [dataSource, setDataSource] = useState<DataSourceMode>('fallback');
-  const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getConfiguredApiBaseUrl());
-  const [activeView, setActiveView] = useState<NavView>('dashboard');
-  const [tenders, setTenders] = useState<Tender[]>([]);
-  const [bidders, setBidders] = useState<BidderSubmission[]>([]);
-  const [audit, setAudit] = useState<AuditRecord[]>([]);
-  const [activeTenderId, setActiveTenderId] = useState<string>('tnd-001');
-  const [selectedBidderId, setSelectedBidderId] = useState<string>('bid-102');
-  const [selectedCheckCode, setSelectedCheckCode] = useState<string>('GSTN');
-  const [decisionModalBidderId, setDecisionModalBidderId] = useState<string | null>(null);
-  const [backendModalOpen, setBackendModalOpen] = useState(false);
-  const [lastIntegrityResult, setLastIntegrityResult] =
-    useState<IntegrityCheckResult | null>(null);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const pushToast = useCallback(
-    (toast: Omit<ToastMessage, 'id'>) => {
-      const id = `tst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-      window.setTimeout(() => {
-        dismissToast(id);
-      }, 4200);
-    },
-    [dismissToast]
-  );
-
-  const hydrate = useCallback(async () => {
-    setLoading(true);
-    const snapshot = await loadWorkspace();
-    setTenders(snapshot.tenders);
-    setBidders(snapshot.bidders);
-    setAudit(snapshot.audit);
-    setDataSource(snapshot.source);
-    if (snapshot.tenders.length > 0) {
-      setActiveTenderId((prev) =>
-        snapshot.tenders.some((t) => t.id === prev) ? prev : snapshot.tenders[0].id
-      );
-    }
-    if (snapshot.bidders.length > 0) {
-      setSelectedBidderId((prev) =>
-        snapshot.bidders.some((b) => b.id === prev)
-          ? prev
-          : snapshot.bidders.find((b) => b.risk_level === 'HIGH')?.id ??
-            snapshot.bidders[0].id
-      );
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
-
-  // Persist local mutations whenever running in fallback mode
-  useEffect(() => {
-    if (!loading && dataSource === 'fallback' && tenders.length > 0) {
-      writeLocalSnapshot(tenders, bidders, audit);
-    }
-  }, [loading, dataSource, tenders, bidders, audit]);
-
-  const activeTender = useMemo(
-    () => tenders.find((t) => t.id === activeTenderId) ?? tenders[0] ?? null,
-    [tenders, activeTenderId]
-  );
-
-  const activeTenderBidders = useMemo(
-    () =>
-      activeTender
-        ? bidders.filter((b) => b.tender_id === activeTender.id)
-        : [],
-    [bidders, activeTender]
-  );
-
-  const selectedBidder = useMemo(
-    () => bidders.find((b) => b.id === selectedBidderId) ?? activeTenderBidders[0] ?? bidders[0] ?? null,
-    [bidders, selectedBidderId, activeTenderBidders]
-  );
-
-  const pendingReviewCount = useMemo(
-    () =>
-      bidders.filter(
-        (b) => b.decision_status === 'PENDING' || b.decision_status === 'CLARIFICATION'
-      ).length,
-    [bidders]
-  );
-
-  const openEvidence = useCallback(
-    (bidderId: string, checkCode?: string) => {
-      const target = bidders.find((b) => b.id === bidderId);
-      if (target) {
-        setActiveTenderId(target.tender_id);
-        setSelectedBidderId(target.id);
-        if (checkCode) {
-          setSelectedCheckCode(checkCode);
-        } else {
-          const firstFlagged =
-            target.checks.find((c) => c.status === 'FAIL') ??
-            target.checks.find((c) => c.status === 'WARN') ??
-            target.checks[0];
-          if (firstFlagged) setSelectedCheckCode(firstFlagged.check);
-        }
-      }
-      setActiveView('evidence');
-    },
-    [bidders]
-  );
-
-  const openComparison = useCallback((tenderId: string) => {
-    setActiveTenderId(tenderId);
-    setActiveView('comparison');
-  }, []);
-
-  const openDecisionModal = useCallback((bidderId: string) => {
-    setDecisionModalBidderId(bidderId);
-  }, []);
-
-  const closeDecisionModal = useCallback(() => {
-    setDecisionModalBidderId(null);
-  }, []);
-
-  const updateApiBaseUrl = useCallback(
-    async (url: string) => {
-      saveConfiguredApiBaseUrl(url);
-      setApiBaseUrl(url.trim().replace(/\/+$/, ''));
-      await hydrate();
-      pushToast({
-        kind: 'info',
-        title: url.trim() ? 'Backend URL updated' : 'Switched to sample data mode',
-        detail: url.trim()
-          ? 'Attempted sync against configured FastAPI endpoint.'
-          : 'Using locally persisted GeM compliance fixtures.',
-      });
-    },
-    [hydrate, pushToast]
-  );
-
-  const resetDemoData = useCallback(async () => {
-    setLoading(true);
-    const snapshot = await resetLocalSnapshot();
-    setTenders(snapshot.tenders);
-    setBidders(snapshot.bidders);
-    setAudit(snapshot.audit);
-    setDataSource(snapshot.source);
-    setActiveTenderId(snapshot.tenders[0].id);
-    setSelectedBidderId('bid-102');
-    setSelectedCheckCode('GSTN');
-    setLastIntegrityResult(null);
-    setLoading(false);
-    pushToast({
-      kind: 'success',
-      title: 'Sample workspace restored',
-      detail: 'All tenders, bidders, and SHA-256 audit entries reset cleanly.',
-    });
-  }, [pushToast]);
-
-  const createTender = useCallback(
-    async (input: CreateTenderInput) => {
-      const result = await submitTenderUpload(input, audit, dataSource);
-      setTenders((prev) => [result.tender, ...prev]);
-      setAudit((prev) => [...prev, result.auditEntry]);
-      setActiveTenderId(result.tender.id);
-      setLastIntegrityResult(null);
-      pushToast({
-        kind: 'success',
-        title: 'Tender package uploaded',
-        detail: `${result.tender.gem_bid_id} added with ${result.tender.requirements.length} rules.`,
-      });
-      return result.tender;
-    },
-    [audit, dataSource, pushToast]
-  );
-
-  const createBidder = useCallback(
-    async (input: CreateBidderInput) => {
-      const result = await submitBidderUpload(input, audit, dataSource);
-      setBidders((prev) => [result.bidder, ...prev]);
-      setAudit((prev) => [...prev, ...result.auditEntries]);
-      setActiveTenderId(result.bidder.tender_id);
-      setSelectedBidderId(result.bidder.id);
-      const firstFlagged =
-        result.bidder.checks.find((c) => c.status === 'FAIL') ??
-        result.bidder.checks.find((c) => c.status === 'WARN') ??
-        result.bidder.checks[0];
-      if (firstFlagged) setSelectedCheckCode(firstFlagged.check);
-      setLastIntegrityResult(null);
-      pushToast({
-        kind: result.bidder.risk_level === 'HIGH' || result.bidder.risk_level === 'CRITICAL' ? 'warning' : 'success',
-        title: `${result.bidder.company_name} verified`,
-        detail: `Score ${result.bidder.compliance_score}/100 · ${result.bidder.risk_level} risk.`,
-      });
-      return result.bidder;
-    },
-    [audit, dataSource, pushToast]
-  );
-
-  const commitDecision = useCallback(
-    async (bidderId: string, decision: DecisionStatus, remarks: string) => {
-      const target = bidders.find((b) => b.id === bidderId);
-      if (!target) return;
-      const tender = tenders.find((t) => t.id === target.tender_id);
-      if (!tender) return;
-
-      const result = await submitOfficerDecision(
-        target,
-        tender,
-        decision,
-        remarks,
-        'R. Menon',
-        audit,
-        dataSource
-      );
-
-      setBidders((prev) =>
-        prev.map((b) => (b.id === bidderId ? result.updatedBidder : b))
-      );
-      setAudit((prev) => [...prev, result.auditEntry]);
-      setLastIntegrityResult(null);
-      setDecisionModalBidderId(null);
-
-      pushToast({
-        kind:
-          decision === 'APPROVED'
-            ? 'success'
-            : decision === 'REJECTED'
-            ? 'error'
-            : 'warning',
-        title: `Decision recorded: ${decision}`,
-        detail: `${target.company_name} · Appended to hash-linked audit log.`,
-      });
-    },
-    [audit, bidders, dataSource, pushToast, tenders]
-  );
-
-  const runIntegrityVerification = useCallback(async () => {
-    const result = await verifyAuditChain(audit);
-    setLastIntegrityResult(result);
-    pushToast({
-      kind: result.valid ? 'success' : 'error',
-      title: result.valid
-        ? `Audit chain verified (${result.checkedCount} records)`
-        : `Integrity break detected at #${result.brokenAtSequence}`,
-      detail: result.valid
-        ? 'Every SHA-256 link matches its preceding record digest.'
-        : 'One or more records do not match their stored cryptographic hash.',
-    });
-    return result;
-  }, [audit, pushToast]);
-
-  const value = useMemo<WorkspaceContextValue>(
-    () => ({
-      loading,
-      dataSource,
-      apiBaseUrl,
-      activeView,
-      setActiveView,
-      tenders,
-      bidders,
-      audit,
-      activeTenderId,
-      setActiveTenderId,
-      activeTender,
-      activeTenderBidders,
-      selectedBidderId,
-      setSelectedBidderId,
-      selectedBidder,
-      selectedCheckCode,
-      setSelectedCheckCode,
-      openEvidence,
-      openComparison,
-      decisionModalBidderId,
-      openDecisionModal,
-      closeDecisionModal,
-      backendModalOpen,
-      setBackendModalOpen,
-      updateApiBaseUrl,
-      refreshWorkspace: hydrate,
-      resetDemoData,
-      createTender,
-      createBidder,
-      commitDecision,
-      runIntegrityVerification,
-      lastIntegrityResult,
-      toasts,
-      dismissToast,
-      pushToast,
-      pendingReviewCount,
-    }),
-    [
-      loading,
-      dataSource,
-      apiBaseUrl,
-      activeView,
-      tenders,
-      bidders,
-      audit,
-      activeTenderId,
-      activeTender,
-      activeTenderBidders,
-      selectedBidderId,
-      selectedBidder,
-      selectedCheckCode,
-      openEvidence,
-      openComparison,
-      decisionModalBidderId,
-      openDecisionModal,
-      closeDecisionModal,
-      backendModalOpen,
-      updateApiBaseUrl,
-      hydrate,
-      resetDemoData,
-      createTender,
-      createBidder,
-      commitDecision,
-      runIntegrityVerification,
-      lastIntegrityResult,
-      toasts,
-      dismissToast,
-      pushToast,
-      pendingReviewCount,
-    ]
-  );
-
-  return (
-    <WorkspaceContext.Provider value={value}>
-      {children}
-    </WorkspaceContext.Provider>
-  );
-};
-
-export function useWorkspace(): WorkspaceContextValue {
-  const ctx = useContext(WorkspaceContext);
-  if (!ctx) throw new Error('useWorkspace must be used inside WorkspaceProvider');
-  return ctx;
+const Context=createContext<ReturnType<typeof useSession>|null>(null)
+export const useWorkspace=()=>useContext(Context)!
+export function WorkspaceProvider({children}:{children:React.ReactNode}){
+  const session=useSession()
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  if(!session.workspace)return <main className="min-h-screen grid place-items-center bg-slate-100">
+    <form className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-5 w-full max-w-sm"
+      onSubmit={async event=>{
+        event.preventDefault(); setBusy(true)
+        const password=String(new FormData(event.currentTarget).get('password'))
+        try{await login(password);await session.refreshWorkspace()}
+        catch(e){setError((e as Error).message)}finally{setBusy(false)}
+      }}>
+      <h1 className="font-display font-bold text-2xl text-blue-900">BidVerify AI</h1>
+      <p className="text-sm">Procurement officer sign-in</p>
+      <label className="block text-sm">Officer password<input className="border border-slate-300 w-full rounded p-2 mt-1" autoFocus type="password" required name="password"/></label>
+      {error&&<p role="alert" className="text-red-700">{error}</p>}
+      <button disabled={busy} className="rounded bg-blue-900 text-white p-2 w-full">{busy?'Signing in…':'Sign in'}</button>
+      <p className="text-xs text-slate-500">CH-09 · Fictional documents only. All government checks are simulated.</p>
+    </form></main>
+  return <Context.Provider value={session}>{children}</Context.Provider>
 }

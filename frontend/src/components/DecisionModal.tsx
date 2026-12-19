@@ -14,11 +14,7 @@ const OPTIONS: Array<{
     label: 'Approve Bid',
     description: 'Mark technically compliant for financial bid opening.',
   },
-  {
-    value: 'CONDITIONAL',
-    label: 'Conditional Approval',
-    description: 'Accept subject to post-award statutory verification.',
-  },
+
   {
     value: 'CLARIFICATION',
     label: 'Request Clarification',
@@ -51,13 +47,7 @@ export const DecisionModal: React.FC = () => {
 
   useEffect(() => {
     if (bidder) {
-      const defaultDecision: DecisionStatus =
-        bidder.risk_level === 'LOW'
-          ? 'APPROVED'
-          : bidder.risk_level === 'CRITICAL'
-          ? 'REJECTED'
-          : 'CLARIFICATION';
-      setDecision(defaultDecision);
+      setDecision('PENDING');
       setRemarks(bidder.decision_remarks || '');
       setConfirmOverride(false);
       setError('');
@@ -73,8 +63,9 @@ export const DecisionModal: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (decision !== 'APPROVED' && remarks.trim().length < 10) {
-      setError('Please enter at least 10 characters explaining your officer remark.');
+    if (decision==='PENDING') {setError('Choose a decision.');return}
+    if (!remarks.trim()) {
+      setError('A justification is required.');
       return;
     }
     if (isRiskyOverride && !confirmOverride) {
@@ -82,7 +73,7 @@ export const DecisionModal: React.FC = () => {
       return;
     }
     setSubmitting(true);
-    await commitDecision(bidder.id, decision, remarks);
+    try {await commitDecision(bidder.id, decision, remarks)} catch(e){setError((e as Error).message)}
     setSubmitting(false);
   };
 
@@ -182,11 +173,11 @@ export const DecisionModal: React.FC = () => {
               htmlFor="officer-remarks"
               className="block text-xs font-medium text-[#334155]"
             >
-              Officer Remarks {decision !== 'APPROVED' ? '(required)' : '(optional)'}
+              Officer Remarks (required)
             </label>
             <textarea
               id="officer-remarks"
-              rows={3}
+              rows={3} maxLength={300}
               value={remarks}
               onChange={(e) => {
                 setRemarks(e.target.value);

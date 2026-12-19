@@ -34,8 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     activeView,
     setActiveView,
     pendingReviewCount,
-    dataSource,
-    setBackendModalOpen,
+
   } = useWorkspace();
 
   const handleSelect = (id: NavView) => {
@@ -55,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             <ShieldCheck className="w-4 h-4" />
           </span>
           <span className="font-display font-bold text-[15px] tracking-tight text-[#0F172A]">
-            GeM Comply
+            BidVerify AI
           </span>
         </button>
         <button
@@ -111,27 +110,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
           type="button"
           onClick={() => {
             onCloseMobile();
-            setBackendModalOpen(true);
+            window.location.reload();
           }}
           className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] transition-colors text-left cursor-pointer"
         >
           <span className="flex items-center gap-2 min-w-0">
             <Server className="w-3.5 h-3.5 text-[#475569] shrink-0" />
             <span className="text-xs font-medium text-[#334155] truncate">
-              {dataSource === 'api' ? 'FastAPI Connected' : 'Sample Fallback'}
+              FastAPI
             </span>
           </span>
           <span className="text-[11px] font-medium text-[#1E3A8A] whitespace-nowrap shrink-0">
-            Configure
+            Sign out
           </span>
         </button>
 
         <div className="flex items-center gap-2.5 px-2 pt-1">
           <div className="w-8 h-8 rounded-md bg-[#E2E8F0] text-[#0F172A] flex items-center justify-center text-xs font-semibold shrink-0">
-            RM
+            BV
           </div>
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-[#0F172A] truncate">R. Menon</p>
+            <p className="text-[13px] font-medium text-[#0F172A] truncate">Demo officer</p>
             <p className="text-xs text-[#64748B] truncate">Procurement Officer</p>
           </div>
         </div>
