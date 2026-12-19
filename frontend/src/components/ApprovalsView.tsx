@@ -20,7 +20,7 @@ export function ApprovalsView(){
   return <div className="space-y-4">
     <PageHeader hi="निर्णय" en="Decision" note="Findings are advisory. Only a signed-in officer can seal a decision."/>
     <div className="flex flex-wrap items-center gap-3">
-      <input data-search type="search" className="field max-w-xs" aria-label="Search bidders" placeholder="Search name or GSTIN   ( / )" value={query} onChange={e=>setQuery(e.target.value)}/>
+      <input data-search type="search" className="field max-w-xs" aria-label="Search bidders" placeholder="Search name or GSTIN" value={query} onChange={e=>setQuery(e.target.value)}/>
       <div className="flex flex-wrap gap-x-4 text-[13px]" role="group" aria-label="Filter by decision">{FILTERS.map(([id,label])=>
         <button key={id} aria-pressed={filter===id} className={filter===id?'font-bold underline underline-offset-4':'text-muted hover:text-ink'} onClick={()=>setFilter(id)}>
           {label} <span className="font-mono text-xs">{count(id)}</span></button>)}</div>

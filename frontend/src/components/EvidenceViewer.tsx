@@ -64,7 +64,7 @@ export function EvidenceViewer(){
 
   return <div className="space-y-4">
     <PageHeader hi="बोलीदाता फ़ाइल" en="Bidder File" note={<>{tender?.title} <span className="font-mono">{tender?.gem_bid_id}</span></>}>
-      <input data-search type="search" className="field w-56" aria-label="Search bidders" placeholder="Search name or GSTIN   ( / )" value={query}
+      <input data-search type="search" className="field w-56" aria-label="Search bidders" placeholder="Search name or GSTIN" value={query}
         onChange={e=>{
           const text=e.target.value,hit=family.filter(b=>matchesBidder(b,text))
           setQuery(text)

@@ -26,7 +26,9 @@ def initialize():
     url = os.getenv("DATABASE_URL", "sqlite:///bidverify.db")
     if url.startswith(("postgres://", "postgresql://")):
         url = "postgresql+psycopg://" + url.split("://", 1)[1]
-    engine = create_engine(url, pool_pre_ping=True)
+    # SQLite allows one writer at a time: queue behind other devices instead of failing after 5 s.
+    waiting = {"timeout": 30} if url.startswith("sqlite") else {}
+    engine = create_engine(url, pool_pre_ping=True, connect_args=waiting)
     schema.create_all(engine)
     with engine.begin() as c:
         if not c.scalar(select(head.c.id)):

@@ -10,7 +10,9 @@ export async function request<T>(path: string, body?: unknown, method=body===und
   if(body!==undefined && !(body instanceof FormData)) headers.set('Content-Type','application/json')
   const response = await fetch('/api'+path, {method, headers,
     body:body instanceof FormData?body:JSON.stringify(body)})
-  const data=await response.json()
+    .catch(()=>{throw Error('Cannot reach the server. Check your connection and try again.')})
+  // A host that is still starting answers with an HTML page instead of JSON.
+  const data=await response.json().catch(()=>{throw Error(`The server is starting or busy (${response.status}). Wait a minute and try again.`)})
   if(!response.ok){
     if(response.status===401 && token) window.location.reload()
     throw Error(typeof data.detail==='string'?data.detail:'Check the submitted fields and try again.')
