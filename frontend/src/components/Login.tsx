@@ -16,6 +16,7 @@ export function Login({signIn}:{signIn:(password:string)=>Promise<void>}){
         <Brand/><span className="font-mono text-xs text-muted">CH-09</span>
       </div>
       <div className="space-y-4 p-5">
+        <p className="text-[13px] text-muted">Bid Compliance Verification Portal</p>
         <h1 className="text-xl"><span lang="hi">अधिकारी प्रवेश</span> <span className="font-normal text-muted">/</span> Officer sign-in</h1>
         <div>
           <label htmlFor="password" className="text-[13px] font-medium">Officer password</label>
@@ -27,7 +28,7 @@ export function Login({signIn}:{signIn:(password:string)=>Promise<void>}){
         {error&&<p role="alert" className="text-[13px] text-stamp">{error}</p>}
         <button className="action w-full" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
       </div>
-      <p className="border-t border-rule px-5 py-3 text-xs text-muted">Demo environment. Use fictional documents only. All government verification services are simulated.</p>
+      <p className="border-t border-rule px-5 py-3 text-xs text-muted">Hackathon demo, not a government website. Use fictional documents only. All registry checks are simulated.</p>
     </form>
   </main>
 }

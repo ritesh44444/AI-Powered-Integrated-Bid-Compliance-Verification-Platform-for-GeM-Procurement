@@ -1,4 +1,4 @@
-# BidVerify AI • MVP contract v1
+# e-Anupalan • MVP contract v1
 
 All routes below use /api. JSON unless specified. IDs are strings. Errors use detail (string or FastAPI validation array). Bearer token required except login and health. Only fictional DEMO- identifiers. All registry calls are simulated.
 

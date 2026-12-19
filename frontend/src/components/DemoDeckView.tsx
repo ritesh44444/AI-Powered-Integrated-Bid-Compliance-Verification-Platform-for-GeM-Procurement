@@ -242,7 +242,7 @@ export const DemoDeckView: React.FC = () => {
               </div>
               <div className="border border-rule rounded-md p-4 bg-sheet">
                 <p className="font-mono text-xs text-muted">#002 · Verification</p>
-                <p className="text-[13px] font-medium text-ink mt-1">8 Checks + Risk Score</p>
+                <p className="text-[13px] font-medium text-ink mt-1">9 Checks + Risk Score</p>
                 <p className="font-mono text-[11px] text-muted mt-2">links to hash(#001)</p>
               </div>
               <div className="border border-rule rounded-md p-4 bg-sheet">
@@ -354,7 +354,7 @@ export const DemoDeckView: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between pt-6 border-t border-rule text-xs text-muted">
-          <span className="font-display font-semibold text-ink">BidVerify AI</span>
+          <span className="font-display font-semibold text-ink">e-Anupalan</span>
           <span className="font-mono tabular-nums">
             {String(slideIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
           </span>
