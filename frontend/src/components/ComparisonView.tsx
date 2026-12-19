@@ -37,7 +37,7 @@ export function ComparisonView(){
       <button className="action" onClick={()=>setActiveView('upload')}>Add bidder</button>
     </PageHeader>
     <div className="flex flex-wrap items-center gap-3">
-      <input data-search type="search" className="field max-w-xs" aria-label="Search bidders" placeholder="Search name or GSTIN   ( / )"
+      <input data-search type="search" className="field max-w-xs" aria-label="Search bidders" placeholder="Search name or GSTIN"
         value={query} onChange={e=>setQuery(e.target.value)}/>
       <select className="field w-auto" aria-label="Filter by risk" value={risk} onChange={e=>setRisk(e.target.value as RiskLevel)}>
         <option value="ALL">All risk levels</option><option value="LOW">Low risk</option><option value="MEDIUM">Medium risk</option><option value="HIGH">High risk</option>

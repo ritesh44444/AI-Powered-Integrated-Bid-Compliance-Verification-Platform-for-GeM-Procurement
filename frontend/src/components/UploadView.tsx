@@ -115,7 +115,7 @@ export function UploadView(){
       })}>Run verification</button>
       {!!activeTenderBidders.length&&<p>To rerun a previous evaluation, open its Bidder File.</p>}
     </>}
-    {busy&&<p role="status" className="processing"><LoaderCircle className="animate-spin" size={18}/>Processing documents…</p>}
+    {busy&&<p role="status" className="processing"><LoaderCircle className="animate-spin" size={18}/>Processing documents… Scanned pages take longer, so keep this page open.</p>}
     {error&&<p role="alert" className="mt-4 rounded-lg border border-stamp text-stamp p-3">{error}</p>}
   </fieldset>
 }

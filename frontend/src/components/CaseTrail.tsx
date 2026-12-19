@@ -50,7 +50,7 @@ export function KeyHints(){
   const list=activeView==='comparison'||activeView==='approvals'
   return <footer className="sticky bottom-0 z-10 border-t border-rule bg-paper font-mono text-[11px] text-muted">
     <div className="mx-auto flex max-w-[1360px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-1.5 sm:px-6">
-      <span>{list||activeView==='evidence'?<><kbd>J</kbd> next · <kbd>K</kbd> previous bidder · <kbd>/</kbd> search{list&&<> · <kbd>Enter</kbd> open file</>}</>:'BidVerify AI · CH-09'}</span>
+      <span className="pointer-coarse:hidden">{list||activeView==='evidence'?<><kbd>J</kbd> next · <kbd>K</kbd> previous bidder · <kbd>/</kbd> search{list&&<> · <kbd>Enter</kbd> open file</>}</>:'BidVerify AI · CH-09'}</span>
       <span>Fictional demo. All government verification services are simulated.</span>
     </div>
   </footer>
