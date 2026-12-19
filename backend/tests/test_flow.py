@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import os
 import secrets
 from types import SimpleNamespace
@@ -48,6 +49,8 @@ def test_flow(tmp_path, monkeypatch):
         rules = upload(tender, "tender.pdf")["rules"]
         bid = "bidders/" + post(tender + "/bidders", dict(company_name="Demo Cedar Devices"))["id"]
         assert client.post("/api/" + bid + "/verify").status_code == 409
+        invalid = [dict(rules[0], weight=-1), rules[1]]
+        assert client.put("/api/" + tender + "/rules", json=dict(rules=invalid)).status_code == 422
         assert client.put("/api/" + tender + "/rules", json=dict(rules=rules)).is_success
         upload(bid, "bid-A.pdf")
         upload(bid, "bid-A.pdf")
@@ -57,7 +60,10 @@ def test_flow(tmp_path, monkeypatch):
         decision = dict(outcome="APPROVE", reason="  ")
         assert client.post(path + "/decision", json=decision).status_code == 422
         decision["reason"] = "Both requirements met"
-        assert client.post(path + "/decision", json=decision).json()["officer"] == "officer"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda _: client.post(path + "/decision", json=decision), range(2)))
+        assert sorted(r.status_code for r in responses) == [200, 409]
+        assert next(r for r in responses if r.is_success).json()["officer"] == "officer"
         assert client.post(path + "/decision", json=decision).status_code == 409
         rules[1]["expected_value"] = 80
         assert client.put("/api/" + tender + "/rules", json=dict(rules=rules)).is_success

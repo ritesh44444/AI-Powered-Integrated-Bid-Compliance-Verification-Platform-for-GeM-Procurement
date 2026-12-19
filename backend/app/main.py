@@ -12,8 +12,9 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
-from . import db
+from . import db, schemas
 from .services.compliance import evaluate
+from .services.scoring import summarize
 
 try:
     from .services import parser
@@ -21,7 +22,6 @@ except ImportError as exc:
     if exc.name != "app.services":
         raise
     parser = None
-from .services.scoring import summarize
 
 
 @asynccontextmanager
@@ -51,7 +51,7 @@ class Bidder(BaseModel):
 
 
 class Confirmation(BaseModel):
-    rules: list[dict] = Field(min_length=1, max_length=8)
+    rules: list[schemas.Rule] = Field(min_length=1, max_length=8)
 
 
 class Decision(BaseModel):
@@ -118,7 +118,16 @@ def upload(key, file, actor, kind):
         raise HTTPException(503, "Document parser is not installed")
     parse = parser.parse_tender if kind == "tender" else parser.parse_bid
     try:
-        result = parse(raw, uid())
+        doc_id = uid()
+        model = schemas.TenderUpload if kind == "tender" else schemas.BidUpload
+        parsed = model.model_validate(parse(raw, doc_id))
+        if parsed.document_id != doc_id:
+            raise ValueError("Document ID mismatch")
+        if kind == "tender" and len({r.id for r in parsed.rules}) != len(parsed.rules):
+            raise ValueError("Duplicate tender rules")
+        if kind == "bidder" and any(f.document_id != doc_id for f in parsed.facts):
+            raise ValueError("Evidence ID mismatch")
+        result = parsed.model_dump()
     except (ValueError, RuntimeError, OSError) as error:
         raise HTTPException(422, "Cannot parse PDF. Use 1–12 unlocked pages.") from error
     with tx() as c:
@@ -127,12 +136,12 @@ def upload(key, file, actor, kind):
 
 
 @app.post("/api/tenders/{key}/documents")
-def tender_pdf(key: str, file: UploadFile, actor: Actor):
+def tender_pdf(key: str, file: UploadFile, actor: Actor) -> schemas.TenderUpload:
     return upload(key, file, actor, "tender")
 
 
 @app.post("/api/bidders/{key}/documents")
-def bidder_pdf(key: str, file: UploadFile, actor: Actor):
+def bidder_pdf(key: str, file: UploadFile, actor: Actor) -> schemas.BidUpload:
     return upload(key, file, actor, "bidder")
 
 
@@ -144,7 +153,8 @@ def confirm(key: str, data: Confirmation, actor: Actor):
         if len(doc["rules"]) != len(data.rules):
             raise HTTPException(422, "Confirm all extracted rules")
         rules = []
-        for original, submitted in zip(doc["rules"], data.rules):
+        for original, incoming in zip(doc["rules"], data.rules):
+            submitted = incoming.model_dump()
             rule = original.copy()
             for field in ["applicable", "critical", "weight"]:
                 rule[field] = submitted.get(field)
@@ -153,8 +163,7 @@ def confirm(key: str, data: Confirmation, actor: Actor):
                 if type(value) not in (int, float) or not 0 <= value <= 100:
                     raise HTTPException(422, "Invalid percentage")
                 rule["expected_value"] = value
-            if (rule != submitted or type(rule["weight"]) is not int or not 1 <= rule["weight"] <= 100
-                    or type(rule["critical"]) is not bool or type(rule["applicable"]) is not bool):
+            if rule != submitted:
                 raise HTTPException(422, "Check rule source and weights (1–100)")
             rules.append(rule)
         version = len(db.history(c, key, "confirmed")) + 1
@@ -172,7 +181,7 @@ def bidder(key: str, data: Bidder, actor: Actor):
 
 
 @app.post("/api/bidders/{key}/verify")
-def run(key: str, actor: Actor):
+def run(key: str, actor: Actor) -> schemas.Evaluation:
     eid = uid()
     with tx() as c:
         bid = latest(c, key, "bidder")
@@ -192,6 +201,7 @@ def run(key: str, actor: Actor):
                 db.append(c, eid, actor, "check", check)
             result = dict(id=eid, bidder_id=key, rules_version=version["version"],
                           checks=checks, **summarize(checks))
+            schemas.Evaluation.model_validate(result)
             db.append(c, eid, actor, "evaluation", result)
             return result
     except Exception as error:
@@ -201,7 +211,7 @@ def run(key: str, actor: Actor):
 
 
 @app.get("/api/evaluations/{key}")
-def evaluation(key: str, actor: Actor):
+def evaluation(key: str, actor: Actor) -> schemas.Evaluation:
     with tx() as c:
         return latest(c, key, "evaluation")
 
