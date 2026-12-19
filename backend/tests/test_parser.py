@@ -162,6 +162,20 @@ def test_partial_tender():
     assert any("no clear threshold" in w for w in warnings)
 
 
+@pytest.mark.parametrize("text,applicable,warned", [
+    ("1. Udyam registration is optional.", False, True),
+    ("1. Udyam registration certificate (optional)", False, True),
+    ("1. Udyam. Registration is optional for this tender.", False, True),
+    ("1. Udyam registration shall not be mandatory.", False, True),
+    ("1. Udyam certificate must be submitted. A hard copy is optional.", True, True),
+    ("1. Udyam certificate must be submitted with any optional accessories list.", True, False)])
+def test_optional_requirements(text, applicable, warned):
+    rules, warnings = tender(text + "\n2. The bidder must hold an active GST registration.")
+    assert rules["UDYAM"]["applicable"] is applicable and rules["UDYAM"]["source_page"] == 1
+    assert any(w.startswith("UDYAM:") for w in warnings) is warned
+    assert rules["GSTN"]["applicable"]
+
+
 @pytest.mark.parametrize("text,expected", [
     ("1. A 30% advance is paid. Local content must be not less than 40 per cent.", 40),
     ("Minimum local content: 45%, weight 15, critical", 45),

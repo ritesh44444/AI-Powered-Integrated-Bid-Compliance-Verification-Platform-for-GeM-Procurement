@@ -59,7 +59,8 @@ KEYWORDS = {key: re.compile(pattern) for key, pattern in {
     "OEM": r"(?i:\bOEM\b|original equipment manufacturer|manufacturer'?s? authori[sz]ation)",
 }.items()}
 OBLIGATION = re.compile(r"\b(?:shall|must|required|mandatory|should|need to)\b", re.I)
-WAIVED = re.compile(r"\bnot\s+(?:be\s+)?(?:required|applicable|mandatory|necessary)\b", re.I)
+WAIVED = re.compile(r"\bnot\s+(?:be\s+)?(?:required|applicable|mandatory|necessary)\b"
+                    r"|\b(?:is|are|be|remains?)\s+(?:\w+\s+)?optional\b|\(optional\)|\boptional\s*[.;:]?$", re.I)
 PERCENT = r"(\d+(?:\.\d+)?)\s*(?:%|per\s?cent\b)"
 THRESHOLD = re.compile(
     rf"(?:at\s+least|minimum(?:\s+of)?|not\s+(?:be\s+)?less\s+than|>=|≥)\s*{PERCENT}"
@@ -184,6 +185,14 @@ def _match_clauses(clauses):
     return best
 
 
+def _waiver(text):
+    """Return (waived, mixed). A clause that also states an obligation is mixed, not waived."""
+    sentences = re.split(r"(?<=[.;])\s+", text)
+    waived = [s for s in sentences if WAIVED.search(s)]
+    binding = [s for s in sentences if OBLIGATION.search(s) and not WAIVED.search(s)]
+    return bool(waived and not binding), bool(waived and binding)
+
+
 def _number(text):
     value = float(text)
     return int(value) if value.is_integer() else value
@@ -201,11 +210,14 @@ def parse_tender(pdf: bytes, document_id: str) -> dict:
     for key, (label, weight, critical, comparator, expected) in REQUIREMENTS.items():
         _, page, text = matches.get(key, (0, None, ""))
         applicable = page is not None
+        waived, mixed = _waiver(text)
         if not applicable:
             warnings.append(f"{key}: no matching clause found, marked not applicable")
-        elif WAIVED.search(text):
+        elif waived:
             applicable = False
             warnings.append(f"{key}: clause says it is not required, marked not applicable. Please confirm")
+        elif mixed:
+            warnings.append(f"{key}: clause has both required and optional wording, marked applicable. Please confirm")
         at = 0
         if key == "LOCAL_CONTENT" and page is not None:
             # Read from the local-content wording onwards so other percentages are not picked up.
