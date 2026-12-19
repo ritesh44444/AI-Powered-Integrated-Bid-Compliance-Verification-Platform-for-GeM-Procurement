@@ -88,3 +88,46 @@ def test_flow(tmp_path, monkeypatch):
                 c.exec_driver_sql("DROP TRIGGER prevent_UPDATE")
                 c.execute(update(db.events).where(db.events.c.subject == first["id"]).values(actor="test"))
             assert not client.get("/api/audit/verify").json()["valid"]
+
+
+def test_revision_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/revisions.db")
+    monkeypatch.setattr(main, "parser", SimpleNamespace(parse_tender=parse_tender, parse_bid=parse_bid))
+    password = secrets.token_hex()
+    monkeypatch.setenv("OFFICER_PASSWORD", password)
+    monkeypatch.setenv("OFFICER_USERNAME", "reviewer")
+    with TestClient(app) as client:
+        login = "/api/auth/login"
+        assert client.post(login, json=dict(username="officer", password=password)).status_code == 401
+        token = client.post(login, json=dict(username="reviewer", password=password)).json()["access_token"]
+        client.headers["Authorization"] = "Bearer " + token
+        def tender():
+            return client.post("/api/tenders", json=dict(title="Tender", evaluation_date="2026-12-19")).json()
+        def upload(path, content):
+            return client.post(path + "/documents", files={"file": ("file.pdf", b"%PDF-" + content)})
+        first, second = tender(), tender()
+        assert first["reference"] != second["reference"]
+        path = "/api/tenders/" + first["id"]
+        rules = upload(path, b"tender").json()["rules"]
+        assert upload("/api/tenders/" + second["id"], b"tender").status_code == 409
+        assert client.put(path + "/rules", json=dict(rules=rules)).is_success
+        def draft(name="Demo Cedar", replaces=None):
+            return client.post(path + "/bidders", json=dict(company_name=name, replaces=replaces))
+        bid = draft().json()["id"]
+        original = "/api/bidders/" + bid
+        upload(original, b"one")
+        old = client.post(original + "/verify").json()["id"]
+        assert draft(" DEMO   cedar ").status_code == 409
+        revised = "/api/bidders/" + draft(replaces=bid).json()["id"]
+        upload(revised, b"one")
+        assert client.post(revised + "/verify").status_code == 409
+        upload(revised, b"two")
+        new = client.post(revised + "/verify").json()["id"]
+        assert client.post(original + "/verify").status_code == 409
+        def sign(key):
+            return client.post("/api/evaluations/" + key + "/decision", json=dict(outcome="APPROVE", reason="Checked"))
+        assert sign(old).status_code == 409
+        assert sign(new).json()["officer"] == "reviewer"
+        assert client.get("/api/audit/verify").json()["valid"]
+        assert client.post("/api/auth/logout").is_success
+        assert client.get("/api/workspace").status_code == 401

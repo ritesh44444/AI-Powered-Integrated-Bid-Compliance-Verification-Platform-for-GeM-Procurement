@@ -48,6 +48,7 @@ class Tender(BaseModel):
 
 class Bidder(BaseModel):
     company_name: Name
+    replaces: str | None = None
 
 
 class Confirmation(BaseModel):
@@ -84,7 +85,7 @@ def login(data: Login):
     secret = os.getenv("OFFICER_PASSWORD")
     if not secret:
         raise HTTPException(503, "Set OFFICER_PASSWORD before login")
-    if data.username != "officer" or not secrets.compare_digest(data.password.encode(), secret.encode()):
+    if data.username != os.getenv("OFFICER_USERNAME", "officer") or not secrets.compare_digest(data.password.encode(), secret.encode()):
         raise HTTPException(401, "Invalid login")
     token = secrets.token_urlsafe(32)
     app.state.sessions[token] = monotonic() + 14400
@@ -94,7 +95,13 @@ def login(data: Login):
 def officer(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
     if app.state.sessions.get(auth.credentials, 0) <= monotonic():
         raise HTTPException(401, "Sign in again")
-    return "officer"
+    return os.getenv("OFFICER_USERNAME", "officer")
+
+
+@app.post("/api/auth/logout")
+def logout(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
+    app.state.sessions.pop(auth.credentials, None)
+    return {"ok": True}
 
 
 Actor = Annotated[str, Depends(officer)]
@@ -104,8 +111,38 @@ Actor = Annotated[str, Depends(officer)]
 def tender(data: Tender, actor: Actor):
     key = uid()
     with tx() as c:
-        db.append(c, key, actor, "tender", data.model_dump(mode="json"))
-    return dict(id=key)
+        item = db.append(c, key, actor, "tender", data.model_dump(mode="json"))
+    return dict(id=key, reference=tender_ref(item))
+
+
+def tender_ref(row):
+    return f"T-{row['sequence']:06d}"
+
+
+def records(c, *actions):
+    query = db.select(db.events).where(db.events.c.action.in_(actions))
+    return c.execute(query.order_by(db.events.c.sequence)).mappings()
+
+
+def identity(name):
+    return " ".join(name.lower().split())
+
+
+def submissions(c, tid):
+    """Replay accepted packets only. Failed drafts cannot supersede signed bids."""
+    companies, files, current, packets = {}, {}, {}, {}
+    for row in records(c, "bidder", "upload", "evaluation"):
+        key, data = row["subject"], row["payload"]
+        if row["action"] == "bidder" and data["tender_id"] == tid:
+            companies[key] = identity(data["company_name"])
+            files[key] = set()
+        elif row["action"] == "upload" and key in files:
+            files[key].add(data["sha256"])
+        elif row["action"] == "evaluation" and data["bidder_id"] in companies:
+            bid = data["bidder_id"]
+            current[companies[bid]] = (bid, key)
+            packets[frozenset(files[bid])] = bid
+    return current, packets
 
 
 def upload(key, file, actor, kind):
@@ -131,7 +168,18 @@ def upload(key, file, actor, kind):
     except (ValueError, RuntimeError, OSError) as error:
         raise HTTPException(422, "Cannot parse PDF. Use an unlocked PDF.") from error
     with tx() as c:
-        db.append(c, key, actor, "upload", dict(**result, sha256=hashlib.sha256(raw).hexdigest()))
+        digest = hashlib.sha256(raw).hexdigest()
+        for row in db.history(c, key, "upload"):
+            if row["payload"]["sha256"] == digest:
+                return {k: v for k, v in row["payload"].items() if k != "sha256"}
+        if kind == "tender":
+            refs = {}
+            for row in records(c, "tender", "upload"):
+                if row["action"] == "tender":
+                    refs[row["subject"]] = tender_ref(row)
+                elif row["subject"] in refs and row["payload"]["sha256"] == digest:
+                    raise HTTPException(409, f"This tender already exists as {refs[row['subject']]}. Select it above.")
+        db.append(c, key, actor, "upload", dict(**result, sha256=digest))
     return result
 
 
@@ -178,7 +226,11 @@ def bidder(key: str, data: Bidder, actor: Actor):
     bid = uid()
     with tx() as c:
         latest(c, key, "tender")
-        db.append(c, bid, actor, "bidder", dict(tender_id=key, company_name=data.company_name))
+        current, _ = submissions(c, key)
+        previous, _ = current.get(identity(data.company_name), (None, None))
+        if previous != data.replaces:
+            raise HTTPException(409, "Select the current bid under Revised bid and resubmit.")
+        db.append(c, bid, actor, "bidder", dict(tender_id=key, **data.model_dump()))
     return dict(id=bid)
 
 
@@ -196,6 +248,13 @@ def run(key: str, actor: Actor) -> schemas.Evaluation:
                 raise HTTPException(409, "Confirm current tender rules first")
             version = versions[-1]["payload"]
             docs = db.history(c, key, "upload")
+            current, packets = submissions(c, tid)
+            previous, _ = current.get(identity(bid["company_name"]), (None, None))
+            if previous != key and previous != bid.get("replaces"):
+                raise HTTPException(409, "This bid has been superseded. Open the latest bid.")
+            packet = frozenset(row["payload"]["sha256"] for row in docs)
+            if packet and packets.get(packet, key) != key:
+                raise HTTPException(409, "These documents were already submitted. Choose a changed set of files.")
             facts = [fact for row in docs for fact in row["payload"]["facts"]]
             day = latest(c, tid, "tender")["evaluation_date"]
             checks = evaluate(bid["company_name"], day, version["rules"], facts)
@@ -222,6 +281,10 @@ def evaluation(key: str, actor: Actor) -> schemas.Evaluation:
 def decision(key: str, data: Decision, actor: Actor):
     with tx() as c:
         snapshot = latest(c, key, "evaluation")
+        bid = latest(c, snapshot["bidder_id"], "bidder")
+        current, _ = submissions(c, bid["tender_id"])
+        if current[identity(bid["company_name"])][1] != key:
+            raise HTTPException(409, "Only the latest verification can be signed.")
         if snapshot["score"] is None:
             raise HTTPException(409, "Confirm at least one applicable rule before signing")
         if db.history(c, key, "decision"):
