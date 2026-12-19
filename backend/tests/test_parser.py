@@ -124,7 +124,8 @@ def test_bad_bytes(raw):
     assert rules["warnings"] and rules["rules"] == []
 
 
-def test_encrypted_and_blank_and_long():
+def test_encrypted_and_blank_and_long(monkeypatch):
+    monkeypatch.setattr(parser, "MAX_PAGES", 20)
     with pymupdf.open() as doc:
         doc.new_page()
         locked = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="a", owner_pw="b")

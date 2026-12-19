@@ -31,7 +31,7 @@ Unreadable input produces warnings, not exceptions. Types are in `API.md` and `a
 
 ## How extraction works
 
-1. PyMuPDF reads the text layer. Limits are 10 MB and 20 pages. The upload API has its own lower limit of 5 MiB. Pages past 20 are reported as unreadable.
+1. PyMuPDF reads the text layer. Limits are 10 MB, 200 pages and 20 scanned pages. The upload API has its own lower limit of 5 MiB. Pages past a limit are reported as unreadable.
 2. A page with fewer than 30 characters is rendered at 300 dpi (less for very large pages) and read by Tesseract through pytesseract. If OCR fails, the page gives an UNREADABLE fact and a warning. Blank pages are skipped.
 3. Tender text is split into clauses. Each is compared with a short seed description per requirement using TF-IDF cosine similarity, plus boosts for keywords and obligation wording. Regex reads the local-content threshold.
 4. Bid values come from label-aware regex. No language model or trained classifier is used.
